@@ -1,0 +1,158 @@
+.panel {
+  position: absolute;
+  top: calc(100% + 12px);
+  right: 0;
+  width: min(360px, calc(100vw - 24px));
+  background: #ffffff;
+  border-radius: 18px;
+  box-shadow: 0 18px 48px rgba(18, 24, 15, 0.18);
+  border: 1px solid rgba(0, 0, 0, 0.04);
+  overflow: hidden;
+  z-index: 60;
+  animation: popIn 0.18s ease;
+}
+
+.header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 18px 18px 12px;
+  border-bottom: 1px solid #f0f0f0;
+}
+
+.title {
+  font-family: var(--font-family);
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--color-text-dark);
+}
+
+.subtitle {
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--color-text-secondary);
+  font-family: var(--font-jakarta);
+}
+
+.markAll {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-green);
+  white-space: nowrap;
+  padding: 4px 0;
+}
+
+.markAll:hover {
+  text-decoration: underline;
+}
+
+.list {
+  list-style: none;
+  max-height: 320px;
+  overflow-y: auto;
+}
+
+.item {
+  display: flex;
+  gap: 12px;
+  padding: 14px 18px;
+  border-bottom: 1px solid #f5f5f5;
+  transition: background-color 0.15s ease;
+}
+
+.item:last-child {
+  border-bottom: none;
+}
+
+.item:hover {
+  background: #fafafa;
+}
+
+.unread {
+  background: #fffaf0;
+}
+
+.unread:hover {
+  background: #fff6e5;
+}
+
+.dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  margin-top: 5px;
+  flex-shrink: 0;
+}
+
+.critical {
+  background: #e14b4b;
+}
+
+.warning {
+  background: #e8a93c;
+}
+
+.info {
+  background: #3c7a4e;
+}
+
+.content {
+  min-width: 0;
+  flex: 1;
+}
+
+.itemTop {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.itemTitle {
+  font-family: var(--font-family);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-text-dark);
+}
+
+.time {
+  font-size: 11px;
+  color: #9ca3af;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.message {
+  margin-top: 4px;
+  font-family: var(--font-jakarta);
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--color-text-secondary);
+}
+
+.viewAll {
+  width: 100%;
+  padding: 14px;
+  border-top: 1px solid #f0f0f0;
+  font-family: var(--font-family);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-canal);
+  background: #fafafa;
+}
+
+.viewAll:hover {
+  background: #f5f4f0;
+}
+
+@keyframes popIn {
+  from {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}

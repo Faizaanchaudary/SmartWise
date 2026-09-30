@@ -1,0 +1,6 @@
+export { FacilityOverviewPage } from './pages/FacilityOverviewPage'
+export { FacilityReportsPage } from './pages/FacilityReportsPage'
+export { ResidentsPage } from './pages/ResidentsPage'
+export { PickupRequestsPage } from './pages/PickupRequestsPage'
+export { DriverMonitoringPage } from './pages/DriverMonitoringPage'
+export { AnnouncementsPage } from './pages/AnnouncementsPage'

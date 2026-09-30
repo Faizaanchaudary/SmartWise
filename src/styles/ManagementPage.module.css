@@ -1,0 +1,17 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.primaryCell {
+  font-weight: 600;
+  color: var(--color-text-dark);
+}
+
+.roleCell {
+  font-weight: 600;
+  color: #3c7a4e;
+}

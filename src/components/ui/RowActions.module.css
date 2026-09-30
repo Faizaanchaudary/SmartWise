@@ -1,0 +1,88 @@
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.toggle {
+  width: 34px;
+  height: 20px;
+  border-radius: 999px;
+  position: relative;
+  flex-shrink: 0;
+  border: none;
+  cursor: pointer;
+}
+
+.on {
+  background: #3c7a4e;
+}
+
+.off {
+  background: #b0b0b0;
+}
+
+.knob {
+  position: absolute;
+  top: 3px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #ffffff;
+}
+
+.on .knob {
+  left: 17px;
+}
+
+.off .knob {
+  left: 3px;
+}
+
+.view {
+  color: #e8a93c;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px;
+  background: transparent;
+}
+
+.viewGreen {
+  color: #3c7a4e;
+}
+
+.edit {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: #e8a93c;
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.reset {
+  color: #e8a93c;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px;
+  background: transparent;
+}
+
+.delete {
+  color: #e14b4b;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px;
+}
+
+.view:hover,
+.edit:hover,
+.reset:hover,
+.delete:hover {
+  opacity: 0.8;
+}

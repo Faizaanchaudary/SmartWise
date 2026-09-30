@@ -1,0 +1,43 @@
+.shell {
+  display: block;
+  position: relative;
+  width: 100%;
+  max-width: 100%;
+  min-height: 100dvh;
+  background-color: var(--color-dashboard-bg);
+  color: var(--color-text-dark);
+  overflow-x: hidden;
+}
+
+.main {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  min-height: 100dvh;
+  margin-left: 0;
+  padding: 16px;
+  box-sizing: border-box;
+}
+
+.content {
+  flex: 1;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+
+@media (min-width: 1025px) {
+  .main {
+    width: calc(100% - var(--sidebar-width));
+    margin-left: var(--sidebar-width);
+    padding: 24px 28px 32px;
+  }
+}
+
+@media (min-width: 769px) and (max-width: 1024px) {
+  .main {
+    padding: 20px 22px 28px;
+  }
+}

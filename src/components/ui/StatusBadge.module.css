@@ -1,0 +1,76 @@
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-family: var(--font-jakarta);
+  font-size: 13px;
+  font-weight: 500;
+  border: none;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.toggle {
+  width: 28px;
+  height: 16px;
+  border-radius: 999px;
+  position: relative;
+  flex-shrink: 0;
+  transition: background-color 0.15s ease;
+}
+
+.knob {
+  position: absolute;
+  top: 2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #ffffff;
+  transition: left 0.15s ease;
+}
+
+.on .knob {
+  left: 14px;
+}
+
+.off .knob {
+  left: 2px;
+}
+
+.active {
+  background: #e5f3ea;
+  color: #2f6b3f;
+}
+
+.active .toggle {
+  background: #3c7a4e;
+}
+
+.inactive {
+  background: #ececec;
+  color: #6b7280;
+}
+
+.inactive .toggle {
+  background: #b0b0b0;
+}
+
+.online {
+  background: #e5f3ea;
+  color: #2f6b3f;
+}
+
+.online .toggle {
+  background: #3c7a4e;
+}
+
+.offline {
+  background: #f8e8dc;
+  color: #c15b3c;
+}
+
+.offline .toggle {
+  background: #c15b3c;
+}

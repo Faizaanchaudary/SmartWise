@@ -1,0 +1,155 @@
+.topBar {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 20px;
+  margin-bottom: 28px;
+  width: 100%;
+  max-width: 100%;
+}
+
+.left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.menuBtn {
+  display: none;
+  color: var(--color-text-dark);
+  padding: 6px;
+  border-radius: 8px;
+  flex-shrink: 0;
+}
+
+.menuBtn:hover {
+  background-color: rgba(0, 0, 0, 0.05);
+}
+
+.pageTitle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--color-text-dark);
+  font-size: 15px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.marker {
+  color: var(--color-green);
+  flex-shrink: 0;
+}
+
+.search {
+  justify-self: center;
+  width: 100%;
+  max-width: 420px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--color-card);
+  border-radius: 999px;
+  padding: 12px 18px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+  min-width: 0;
+}
+
+.searchIcon {
+  color: #9ca3af;
+  flex-shrink: 0;
+}
+
+.search input {
+  flex: 1;
+  border: none;
+  outline: none;
+  background: transparent;
+  font-size: 14px;
+  color: var(--color-text-dark);
+  min-width: 0;
+  width: 100%;
+}
+
+.search input::placeholder {
+  color: #9ca3af;
+}
+
+.bell {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background-color: var(--color-primary);
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-shadow: 0 4px 12px rgba(232, 169, 60, 0.35);
+  transition: transform 0.15s ease;
+  position: relative;
+}
+
+.bell:hover {
+  transform: scale(1.04);
+}
+
+.bellWrap {
+  position: relative;
+  justify-self: end;
+}
+
+.badge {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #e14b4b;
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid var(--color-dashboard-bg);
+  line-height: 1;
+}
+
+@media (max-width: 1024px) {
+  .menuBtn {
+    display: flex;
+  }
+}
+
+@media (max-width: 768px) {
+  .topBar {
+    grid-template-columns: 1fr auto;
+    gap: 12px;
+    margin-bottom: 18px;
+  }
+
+  .search {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    max-width: none;
+    justify-self: stretch;
+    width: 100%;
+  }
+
+  .left {
+    grid-column: 1;
+  }
+
+  .bellWrap {
+    grid-column: 2;
+  }
+
+  .bell {
+    width: 40px;
+    height: 40px;
+  }
+}
