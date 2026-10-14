@@ -2,6 +2,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: 8px;
   border: none;
   cursor: pointer;
   font-family: var(--font-family);
@@ -10,6 +11,10 @@
   border-radius: 12px;
   transition: transform 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease, background-color 0.15s ease;
   white-space: nowrap;
+}
+
+.loading {
+  pointer-events: none;
 }
 
 .md {

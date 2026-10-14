@@ -207,7 +207,9 @@ export function ResidentsPage() {
         <p className={styles.error}>No facility assigned to this admin account.</p>
       ) : (
         <>
-          <DataTable columns={columns} rows={items} rowKey={(row) => row.id} />
+          {!loading ? (
+            <DataTable columns={columns} rows={items} rowKey={(row) => row.id} />
+          ) : null}
           <PaginationBar
             loading={loading}
             loadingMore={loadingMore}
@@ -284,8 +286,8 @@ export function ResidentsPage() {
               {readOnly ? 'Close' : 'Cancel'}
             </Button>
             {!readOnly ? (
-              <Button type="submit" disabled={saving}>
-                {saving ? 'Saving…' : mode === 'edit' ? 'Save Changes' : 'Add Resident'}
+              <Button type="submit" loading={saving}>
+                {mode === 'edit' ? 'Save Changes' : 'Add Resident'}
               </Button>
             ) : null}
           </div>

@@ -226,7 +226,9 @@ export function PickupRequestsPage() {
         showExport
         onExportClick={handleExport}
       />
-      <DataTable columns={columns} rows={filtered} rowKey={(row) => row.id} />
+      {!loading ? (
+        <DataTable columns={columns} rows={filtered} rowKey={(row) => row.id} />
+      ) : null}
       <PaginationBar
         loading={loading}
         loadingMore={loadingMore}
@@ -312,8 +314,8 @@ export function PickupRequestsPage() {
               {readOnly ? 'Close' : 'Cancel'}
             </Button>
             {!readOnly ? (
-              <Button type="submit" disabled={saving}>
-                {saving ? 'Saving…' : mode === 'edit' ? 'Save Changes' : 'Add Request'}
+              <Button type="submit" loading={saving}>
+                {mode === 'edit' ? 'Save Changes' : 'Add Request'}
               </Button>
             ) : null}
           </div>

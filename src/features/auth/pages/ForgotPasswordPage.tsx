@@ -67,6 +67,7 @@ export function ForgotPasswordPage() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
+              disabled={submitting}
             />
 
             {error ? <p className={styles.error}>{error}</p> : null}
@@ -75,9 +76,9 @@ export function ForgotPasswordPage() {
               type="submit"
               fullWidth
               className={styles.submit}
-              disabled={submitting}
+              loading={submitting}
             >
-              {submitting ? 'Sending…' : 'Send Reset Link'}
+              Send Reset Link
             </Button>
 
             <Link to={ROUTES.LOGIN} className={styles.backLink}>

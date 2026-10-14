@@ -226,7 +226,9 @@ export function UsersPage() {
         showExport
         onExportClick={handleExport}
       />
-      <DataTable columns={columns} rows={items} rowKey={(row) => row.id} />
+      {!loading ? (
+        <DataTable columns={columns} rows={items} rowKey={(row) => row.id} />
+      ) : null}
       <PaginationBar
         loading={loading}
         loadingMore={loadingMore}
@@ -304,12 +306,8 @@ export function UsersPage() {
               {readOnly ? 'Close' : 'Cancel'}
             </Button>
             {!readOnly ? (
-              <Button type="submit" disabled={saving}>
-                {saving
-                  ? 'Saving…'
-                  : mode === 'edit'
-                    ? 'Save Changes'
-                    : 'Add User'}
+              <Button type="submit" loading={saving}>
+                {mode === 'edit' ? 'Save Changes' : 'Add User'}
               </Button>
             ) : null}
           </div>

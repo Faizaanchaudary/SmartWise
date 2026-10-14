@@ -1,4 +1,5 @@
 import { Navigate, Outlet, useLocation } from 'react-router-dom'
+import { PageLoader } from '@/components/ui'
 import { useAuth } from '@/context/AuthContext'
 import { ROUTES, type UserRole } from '@/constants'
 
@@ -11,18 +12,7 @@ export function ProtectedRoute({ roles }: ProtectedRouteProps) {
   const location = useLocation()
 
   if (loading) {
-    return (
-      <div
-        style={{
-          minHeight: '100vh',
-          display: 'grid',
-          placeItems: 'center',
-          color: '#666',
-        }}
-      >
-        Loading…
-      </div>
-    )
+    return <PageLoader fullPage label="Signing you in" />
   }
 
   if (!user || !role) {

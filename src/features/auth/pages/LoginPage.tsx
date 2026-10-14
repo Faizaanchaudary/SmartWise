@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
 import loginIcon from '@/assets/icons/login-icon.svg'
+import { PageLoader } from '@/components/ui'
 import { LoginForm, type LoginFormValues } from '@/features/auth/components/LoginForm'
 import { ROUTES } from '@/constants'
 import { useAuth } from '@/context/AuthContext'
@@ -12,7 +13,11 @@ export function LoginPage() {
   const [error, setError] = useState('')
   const [submitting, setSubmitting] = useState(false)
 
-  if (!loading && user && role) {
+  if (loading) {
+    return <PageLoader fullPage label="Loading" />
+  }
+
+  if (user && role) {
     return (
       <Navigate
         to={role === 'super_admin' ? ROUTES.OVERVIEW : ROUTES.FACILITY_OVERVIEW}
@@ -58,6 +63,7 @@ export function LoginPage() {
         <LoginForm
           onSubmit={handleLogin}
           error={submitting ? undefined : error}
+          loading={submitting}
         />
       </div>
     </main>

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { PageLoader } from '@/components/ui'
 import { AlertBanner } from '@/features/dashboard/components/AlertBanner'
 import { PickupTrendsChart } from '@/features/dashboard/components/PickupTrendsChart'
 import { StatCard } from '@/features/dashboard/components/StatCard'
@@ -58,20 +59,21 @@ export function OverviewPage({
     }
   }, [])
 
+  if (loading) {
+    return (
+      <div className={styles.page}>
+        <h1 className={styles.greeting}>{greeting}</h1>
+        <PageLoader label="Loading overview" />
+      </div>
+    )
+  }
+
   return (
     <div className={styles.page}>
       <h1 className={styles.greeting}>{greeting}</h1>
 
       <div className={styles.stats}>
-        {(loading
-          ? [
-              { label: 'Total Facilities', value: '—', valueColor: 'gold' as const },
-              { label: 'Total Residents', value: '—', valueColor: 'gold' as const },
-              { label: 'Total Drivers', value: '—', valueColor: 'green' as const },
-              { label: 'Total Pickups', value: '—', valueColor: 'gold' as const },
-            ]
-          : stats
-        ).map((stat) => (
+        {stats.map((stat) => (
           <StatCard key={stat.label} stat={stat} />
         ))}
       </div>

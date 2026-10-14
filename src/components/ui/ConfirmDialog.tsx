@@ -22,16 +22,26 @@ export function ConfirmDialog({
   onCancel,
 }: ConfirmDialogProps) {
   return (
-    <Modal open={open} onClose={onCancel} title={title}>
+    <Modal open={open} onClose={confirming ? () => undefined : onCancel} title={title}>
       <p style={{ margin: '0 0 8px', color: 'var(--color-text-muted)', lineHeight: 1.5 }}>
         {message}
       </p>
       <div className={formStyles.actions}>
-        <Button type="button" variant="export" onClick={onCancel} disabled={confirming}>
+        <Button
+          type="button"
+          variant="export"
+          onClick={onCancel}
+          disabled={confirming}
+        >
           Cancel
         </Button>
-        <Button type="button" variant="primary" onClick={onConfirm} disabled={confirming}>
-          {confirming ? 'Deleting…' : confirmLabel}
+        <Button
+          type="button"
+          variant="primary"
+          onClick={onConfirm}
+          loading={confirming}
+        >
+          {confirmLabel}
         </Button>
       </div>
     </Modal>

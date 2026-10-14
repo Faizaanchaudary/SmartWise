@@ -1,4 +1,6 @@
 export { Button } from './Button'
+export { Spinner } from './Spinner'
+export { PageLoader } from './PageLoader'
 export { Input, PasswordInput } from './Input'
 export { SearchField } from './SearchField'
 export { StatusBadge } from './StatusBadge'

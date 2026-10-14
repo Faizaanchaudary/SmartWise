@@ -10,22 +10,25 @@ export type LoginFormValues = {
 }
 
 type LoginFormProps = {
-  onSubmit?: (values: LoginFormValues) => void
+  onSubmit?: (values: LoginFormValues) => void | Promise<void>
   error?: string
   defaultEmail?: string
+  loading?: boolean
 }
 
 export function LoginForm({
   onSubmit,
   error,
   defaultEmail = '',
+  loading = false,
 }: LoginFormProps) {
   const [email, setEmail] = useState(defaultEmail)
   const [password, setPassword] = useState('')
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    onSubmit?.({ email, password })
+    if (loading) return
+    void onSubmit?.({ email, password })
   }
 
   return (
@@ -38,6 +41,7 @@ export function LoginForm({
         value={email}
         onChange={(e) => setEmail(e.target.value)}
         required
+        disabled={loading}
       />
 
       <PasswordInput
@@ -47,6 +51,7 @@ export function LoginForm({
         value={password}
         onChange={(e) => setPassword(e.target.value)}
         required
+        disabled={loading}
       />
 
       <div className={styles.forgotRow}>
@@ -57,7 +62,12 @@ export function LoginForm({
 
       {error ? <p className={styles.error}>{error}</p> : null}
 
-      <Button type="submit" fullWidth className={styles.submit}>
+      <Button
+        type="submit"
+        fullWidth
+        className={styles.submit}
+        loading={loading}
+      >
         Log In
       </Button>
     </form>

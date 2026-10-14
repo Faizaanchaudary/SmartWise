@@ -204,7 +204,9 @@ export function InstitutionsPage() {
         showExport
         onExportClick={handleExport}
       />
-      <DataTable columns={columns} rows={items} rowKey={(row) => row.id} />
+      {!loading ? (
+        <DataTable columns={columns} rows={items} rowKey={(row) => row.id} />
+      ) : null}
       <PaginationBar
         loading={loading}
         loadingMore={loadingMore}
@@ -297,12 +299,8 @@ export function InstitutionsPage() {
               {readOnly ? 'Close' : 'Cancel'}
             </Button>
             {!readOnly ? (
-              <Button type="submit" variant="primary" disabled={saving}>
-                {saving
-                  ? 'Saving…'
-                  : mode === 'edit'
-                    ? 'Save Changes'
-                    : 'Add Institution'}
+              <Button type="submit" variant="primary" loading={saving}>
+                {mode === 'edit' ? 'Save Changes' : 'Add Institution'}
               </Button>
             ) : null}
           </div>

@@ -1,3 +1,5 @@
+import { Button } from '@/components/ui/Button'
+import { PageLoader } from '@/components/ui/PageLoader'
 import styles from './PaginationBar.module.css'
 
 type PaginationBarProps = {
@@ -20,7 +22,7 @@ export function PaginationBar({
   error,
 }: PaginationBarProps) {
   if (loading) {
-    return <p className={styles.meta}>Loading…</p>
+    return <PageLoader label="Loading" />
   }
 
   return (
@@ -33,14 +35,15 @@ export function PaginationBar({
             : `Showing ${loadedCount}`}
       </p>
       {hasMore ? (
-        <button
+        <Button
           type="button"
-          className={styles.button}
+          variant="export"
+          size="sm"
           onClick={onLoadMore}
-          disabled={loadingMore}
+          loading={loadingMore}
         >
-          {loadingMore ? 'Loading…' : 'Load more'}
-        </button>
+          Load more
+        </Button>
       ) : null}
     </div>
   )
