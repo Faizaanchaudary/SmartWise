@@ -1,27 +1,45 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Navigate, useNavigate } from 'react-router-dom'
 import loginIcon from '@/assets/icons/login-icon.svg'
 import { LoginForm, type LoginFormValues } from '@/features/auth/components/LoginForm'
-import { authenticate } from '@/features/auth/data/credentials'
+import { ROUTES } from '@/constants'
 import { useAuth } from '@/context/AuthContext'
 import styles from './LoginPage.module.css'
 
 export function LoginPage() {
   const navigate = useNavigate()
-  const { setRole } = useAuth()
+  const { login, user, role, loading } = useAuth()
   const [error, setError] = useState('')
+  const [submitting, setSubmitting] = useState(false)
 
-  function handleLogin(values: LoginFormValues) {
-    const account = authenticate(values.email, values.password)
+  if (!loading && user && role) {
+    return (
+      <Navigate
+        to={role === 'super_admin' ? ROUTES.OVERVIEW : ROUTES.FACILITY_OVERVIEW}
+        replace
+      />
+    )
+  }
 
-    if (!account) {
-      setError('Invalid email or password')
+  async function handleLogin(values: LoginFormValues) {
+    setSubmitting(true)
+    setError('')
+
+    const result = await login(values.email.trim(), values.password)
+
+    if (!result.success || !result.profile) {
+      setError(result.message ?? 'Invalid email or password')
+      setSubmitting(false)
       return
     }
 
-    setError('')
-    setRole(account.role)
-    navigate(account.redirectTo)
+    const redirectTo =
+      result.profile.role === 'super_admin'
+        ? ROUTES.OVERVIEW
+        : ROUTES.FACILITY_OVERVIEW
+
+    navigate(redirectTo)
+    setSubmitting(false)
   }
 
   return (
@@ -37,7 +55,10 @@ export function LoginPage() {
 
         <h1 className={styles.title}>Sign In</h1>
 
-        <LoginForm onSubmit={handleLogin} error={error} />
+        <LoginForm
+          onSubmit={handleLogin}
+          error={submitting ? undefined : error}
+        />
       </div>
     </main>
   )

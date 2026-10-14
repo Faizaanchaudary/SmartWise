@@ -13,19 +13,31 @@ import { ChevronDownIcon } from '@/components/icons'
 import { CHART_COLORS } from '@/constants'
 import {
   PICKUP_RANGE_OPTIONS,
-  pickupTrendsByRange,
   type PickupRange,
 } from '@/features/dashboard/data/overview'
+import { getPickupTrends } from '@/services/firestore/overview.service'
+import type { PickupTrendPoint } from '@/types/domain'
 import styles from './PickupTrendsChart.module.css'
 
 export function PickupTrendsChart() {
   const [range, setRange] = useState<PickupRange>('weekly')
   const [open, setOpen] = useState(false)
+  const [chartData, setChartData] = useState<PickupTrendPoint[]>([])
   const dropdownRef = useRef<HTMLDivElement>(null)
 
   const selectedLabel =
-    PICKUP_RANGE_OPTIONS.find((option) => option.value === range)?.label ?? 'Weekly'
-  const chartData = pickupTrendsByRange[range]
+    PICKUP_RANGE_OPTIONS.find((option) => option.value === range)?.label ??
+    'Weekly'
+
+  useEffect(() => {
+    let cancelled = false
+    void getPickupTrends(range).then((points) => {
+      if (!cancelled) setChartData(points)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [range])
 
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
@@ -48,11 +60,17 @@ export function PickupTrendsChart() {
         <div className={styles.controls}>
           <div className={styles.legend}>
             <span className={styles.legendItem}>
-              <i className={styles.dot} style={{ background: CHART_COLORS.completed }} />
+              <i
+                className={styles.dot}
+                style={{ background: CHART_COLORS.completed }}
+              />
               Completed
             </span>
             <span className={styles.legendItem}>
-              <i className={styles.dot} style={{ background: CHART_COLORS.pending }} />
+              <i
+                className={styles.dot}
+                style={{ background: CHART_COLORS.pending }}
+              />
               Pending
             </span>
           </div>
@@ -97,7 +115,10 @@ export function PickupTrendsChart() {
 
       <div className={styles.chartWrap}>
         <ResponsiveContainer width="100%" height="100%">
-          <LineChart data={chartData} margin={{ top: 8, right: 8, left: -12, bottom: 0 }}>
+          <LineChart
+            data={chartData}
+            margin={{ top: 8, right: 8, left: -12, bottom: 0 }}
+          >
             <CartesianGrid stroke="#ececec" vertical={false} />
             <XAxis
               dataKey="date"

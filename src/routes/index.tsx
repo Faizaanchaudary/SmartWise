@@ -15,6 +15,7 @@ import { SensorsPage } from '@/features/sensors'
 import { UsersPage } from '@/features/users'
 import { DashboardLayout } from '@/layouts/DashboardLayout'
 import { ROUTES } from '@/constants'
+import { ProtectedRoute } from './ProtectedRoute'
 
 export function AppRouter() {
   return (
@@ -22,30 +23,40 @@ export function AppRouter() {
       <Route path={ROUTES.LOGIN} element={<LoginPage />} />
       <Route path={ROUTES.FORGOT_PASSWORD} element={<ForgotPasswordPage />} />
 
-      <Route element={<DashboardLayout />}>
-        {/* Super Admin */}
-        <Route path={ROUTES.OVERVIEW} element={<OverviewPage />} />
-        <Route path={ROUTES.INSTITUTIONS} element={<InstitutionsPage />} />
-        <Route path={ROUTES.DRIVERS} element={<DriversPage />} />
-        <Route path={ROUTES.SENSORS} element={<SensorsPage />} />
-        <Route path={ROUTES.USER_ROLE} element={<UsersPage />} />
+      <Route element={<ProtectedRoute />}>
+        <Route element={<DashboardLayout />}>
+          <Route element={<ProtectedRoute roles={['super_admin']} />}>
+            <Route path={ROUTES.OVERVIEW} element={<OverviewPage />} />
+            <Route path={ROUTES.INSTITUTIONS} element={<InstitutionsPage />} />
+            <Route path={ROUTES.DRIVERS} element={<DriversPage />} />
+            <Route path={ROUTES.SENSORS} element={<SensorsPage />} />
+            <Route path={ROUTES.USER_ROLE} element={<UsersPage />} />
+          </Route>
 
-        {/* Facility Admin */}
-        <Route path={ROUTES.FACILITY_OVERVIEW} element={<FacilityOverviewPage />} />
-        <Route path={ROUTES.FACILITY_RESIDENTS} element={<ResidentsPage />} />
-        <Route
-          path={ROUTES.FACILITY_PICKUP_REQUESTS}
-          element={<PickupRequestsPage />}
-        />
-        <Route
-          path={ROUTES.FACILITY_DRIVER_MONITORING}
-          element={<DriverMonitoringPage />}
-        />
-        <Route path={ROUTES.FACILITY_REPORTS} element={<FacilityReportsPage />} />
-        <Route
-          path={ROUTES.FACILITY_ANNOUNCEMENTS}
-          element={<AnnouncementsPage />}
-        />
+          <Route element={<ProtectedRoute roles={['facility_admin']} />}>
+            <Route
+              path={ROUTES.FACILITY_OVERVIEW}
+              element={<FacilityOverviewPage />}
+            />
+            <Route path={ROUTES.FACILITY_RESIDENTS} element={<ResidentsPage />} />
+            <Route
+              path={ROUTES.FACILITY_PICKUP_REQUESTS}
+              element={<PickupRequestsPage />}
+            />
+            <Route
+              path={ROUTES.FACILITY_DRIVER_MONITORING}
+              element={<DriverMonitoringPage />}
+            />
+            <Route
+              path={ROUTES.FACILITY_REPORTS}
+              element={<FacilityReportsPage />}
+            />
+            <Route
+              path={ROUTES.FACILITY_ANNOUNCEMENTS}
+              element={<AnnouncementsPage />}
+            />
+          </Route>
+        </Route>
       </Route>
 
       <Route path={ROUTES.HOME} element={<Navigate to={ROUTES.LOGIN} replace />} />

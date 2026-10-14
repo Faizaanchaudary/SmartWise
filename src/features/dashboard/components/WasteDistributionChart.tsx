@@ -1,8 +1,24 @@
+import { useEffect, useState } from 'react'
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts'
-import { wasteDistribution } from '@/features/dashboard/data/overview'
+import { getWasteDistribution } from '@/services/firestore/overview.service'
+import type { WasteTypeSlice } from '@/types/domain'
 import styles from './WasteDistributionChart.module.css'
 
 export function WasteDistributionChart() {
+  const [wasteDistribution, setWasteDistribution] = useState<WasteTypeSlice[]>(
+    [],
+  )
+
+  useEffect(() => {
+    let cancelled = false
+    void getWasteDistribution().then((slices) => {
+      if (!cancelled) setWasteDistribution(slices)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
   return (
     <section className={styles.card}>
       <h2 className={styles.title}>Waste Type Distribution</h2>

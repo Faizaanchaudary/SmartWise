@@ -1,6 +1,7 @@
-import { useMemo, useState, type FormEvent } from 'react'
+import { useCallback, useState, type FormEvent } from 'react'
 import {
   Button,
+  ConfirmDialog,
   DataTable,
   type Column,
   FormField,
@@ -8,12 +9,23 @@ import {
   Modal,
   PageHeader,
   PageToolbar,
+  PaginationBar,
   RowActions,
   StatusBadge,
 } from '@/components/ui'
 import formStyles from '@/components/ui/FormModal.module.css'
-import { sensors as initialData, type Sensor } from '@/features/sensors/data/sensors'
+import { usePaginatedCollection } from '@/hooks/usePaginatedCollection'
+import {
+  createSensor,
+  deleteSensor,
+  listSensors,
+  updateSensor,
+} from '@/services/firestore/collections'
+import type { Sensor } from '@/types/domain'
+import { exportToCsv } from '@/utils/exportCsv'
 import styles from '@/styles/ManagementPage.module.css'
+
+type ModalMode = 'create' | 'edit' | 'view'
 
 const emptyForm = {
   sensorId: '',
@@ -24,62 +36,110 @@ const emptyForm = {
 
 export function SensorsPage() {
   const [query, setQuery] = useState('')
-  const [rows, setRows] = useState(initialData)
   const [modalOpen, setModalOpen] = useState(false)
+  const [mode, setMode] = useState<ModalMode>('create')
+  const [editingId, setEditingId] = useState<string | null>(null)
   const [form, setForm] = useState(emptyForm)
+  const [saving, setSaving] = useState(false)
+  const [deleteId, setDeleteId] = useState<string | null>(null)
+  const [deleting, setDeleting] = useState(false)
 
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase()
-    if (!q) return rows
-    return rows.filter(
-      (row) =>
-        row.sensorId.toLowerCase().includes(q) ||
-        row.location.toLowerCase().includes(q) ||
-        row.status.toLowerCase().includes(q),
-    )
-  }, [query, rows])
+  const fetcher = useCallback(
+    (args: { search: string; cursor: string | null }) =>
+      listSensors({ search: args.search, cursor: args.cursor, withTotal: true }),
+    [],
+  )
 
-  function toggleEnabled(id: string) {
-    setRows((prev) =>
-      prev.map((row) => (row.id === id ? { ...row, enabled: !row.enabled } : row)),
-    )
-  }
+  const {
+    items,
+    loading,
+    loadingMore,
+    error,
+    hasMore,
+    total,
+    loadMore,
+    refresh,
+    patchItem,
+    removeItem,
+  } = usePaginatedCollection<Sensor>(fetcher, { search: query })
 
-  function removeRow(id: string) {
-    setRows((prev) => prev.filter((row) => row.id !== id))
-  }
+  const readOnly = mode === 'view'
 
-  function openModal() {
+  function openCreate() {
+    setMode('create')
+    setEditingId(null)
     setForm(emptyForm)
     setModalOpen(true)
   }
 
-  function closeModal() {
-    setModalOpen(false)
+  function openEdit(row: Sensor, nextMode: 'edit' | 'view') {
+    setMode(nextMode)
+    setEditingId(row.id)
+    setForm({
+      sensorId: row.sensorId,
+      location: row.location,
+      battery: row.battery,
+      status: row.status,
+    })
+    setModalOpen(true)
   }
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (!form.sensorId.trim() || !form.location.trim()) return
+  async function toggleEnabled(row: Sensor) {
+    await updateSensor(row.id, { enabled: !row.enabled })
+    patchItem(row.id, { enabled: !row.enabled })
+  }
 
-    const batteryValue = form.battery.trim()
-    const battery = batteryValue
-      ? batteryValue.endsWith('%')
-        ? batteryValue
-        : `${batteryValue}%`
-      : '100%'
-
-    const newRow: Sensor = {
-      id: crypto.randomUUID(),
-      sensorId: form.sensorId.trim(),
-      location: form.location.trim(),
-      battery,
-      status: form.status,
-      enabled: true,
+  async function confirmDelete() {
+    if (!deleteId) return
+    setDeleting(true)
+    try {
+      await deleteSensor(deleteId)
+      removeItem(deleteId)
+      setDeleteId(null)
+    } finally {
+      setDeleting(false)
     }
+  }
 
-    setRows((prev) => [newRow, ...prev])
-    closeModal()
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (readOnly) return
+    if (!form.sensorId.trim() || !form.location.trim()) return
+    setSaving(true)
+    try {
+      const payload = {
+        sensorId: form.sensorId.trim(),
+        location: form.location.trim(),
+        battery: form.battery.trim() || '100%',
+        status: form.status,
+        enabled: true,
+        facilityId: null as string | null,
+      }
+      if (mode === 'edit' && editingId) {
+        await updateSensor(editingId, payload)
+        patchItem(editingId, {
+          ...payload,
+          sensorIdLower: payload.sensorId.toLowerCase(),
+          batteryPercent: Number.parseInt(payload.battery, 10) || 100,
+        })
+      } else {
+        await createSensor(payload)
+        void refresh()
+      }
+      setModalOpen(false)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  function handleExport() {
+    exportToCsv('sensors', items, [
+      { key: 'sensorId', header: 'Sensor ID' },
+      { key: 'location', header: 'Location' },
+      { key: 'battery', header: 'Battery' },
+      { key: 'status', header: 'Status' },
+      { key: 'enabled', header: 'Enabled' },
+    ])
   }
 
   const columns: Column<Sensor>[] = [
@@ -88,16 +148,8 @@ export function SensorsPage() {
       header: 'Sensor ID',
       render: (row) => <span className={styles.primaryCell}>{row.sensorId}</span>,
     },
-    {
-      key: 'location',
-      header: 'Location',
-      render: (row) => row.location,
-    },
-    {
-      key: 'battery',
-      header: 'Battery',
-      render: (row) => row.battery,
-    },
+    { key: 'location', header: 'Location', render: (row) => row.location },
+    { key: 'battery', header: 'Battery', render: (row) => row.battery },
     {
       key: 'status',
       header: 'Status',
@@ -110,10 +162,13 @@ export function SensorsPage() {
         <RowActions
           showToggle
           showView
+          showEdit
           showDelete
           toggled={row.enabled}
-          onToggle={() => toggleEnabled(row.id)}
-          onDelete={() => removeRow(row.id)}
+          onToggle={() => void toggleEnabled(row)}
+          onView={() => openEdit(row, 'view')}
+          onEdit={() => openEdit(row, 'edit')}
+          onDelete={() => setDeleteId(row.id)}
         />
       ),
     },
@@ -121,75 +176,94 @@ export function SensorsPage() {
 
   return (
     <div className={styles.page}>
-      <PageHeader
-        title="Sensors"
-        subtitle="Manage all sensors, their status and configuration."
-      />
+      <PageHeader title="Sensors" subtitle="Monitor waste bin sensors across facilities." />
       <PageToolbar
         searchPlaceholder="Search Sensors"
         searchValue={query}
         onSearchChange={setQuery}
-        primaryLabel="Register"
-        onPrimaryClick={openModal}
+        primaryLabel="Add Sensor"
+        onPrimaryClick={openCreate}
+        showExport
+        onExportClick={handleExport}
       />
-      <DataTable columns={columns} rows={filtered} rowKey={(row) => row.id} />
+      <DataTable columns={columns} rows={items} rowKey={(row) => row.id} />
+      <PaginationBar
+        loading={loading}
+        loadingMore={loadingMore}
+        hasMore={hasMore}
+        total={total}
+        loadedCount={items.length}
+        onLoadMore={loadMore}
+        error={error}
+      />
 
       <Modal
         open={modalOpen}
-        onClose={closeModal}
-        title="Register Sensor"
-        subtitle="Register a new sensor and set its initial configuration."
+        onClose={() => setModalOpen(false)}
+        title={
+          mode === 'create' ? 'Add Sensor' : mode === 'edit' ? 'Edit Sensor' : 'Sensor Details'
+        }
+        subtitle="Register or update a sensor device."
       >
-        <form className={formStyles.form} onSubmit={handleSubmit}>
+        <form className={formStyles.form} onSubmit={(e) => void handleSubmit(e)}>
           <FormField
             label="Sensor ID"
             name="sensorId"
             placeholder="SEN-001"
             value={form.sensorId}
-            onChange={(e) => setForm((prev) => ({ ...prev, sensorId: e.target.value }))}
+            onChange={(e) => setForm((p) => ({ ...p, sensorId: e.target.value }))}
             required
+            disabled={readOnly}
           />
-          <div className={formStyles.row}>
-            <FormField
-              label="Location"
-              name="location"
-              placeholder="Pin-B1"
-              value={form.location}
-              onChange={(e) => setForm((prev) => ({ ...prev, location: e.target.value }))}
-              required
-            />
-            <FormField
-              label="Battery"
-              name="battery"
-              placeholder="90"
-              value={form.battery}
-              onChange={(e) => setForm((prev) => ({ ...prev, battery: e.target.value }))}
-            />
-          </div>
+          <FormField
+            label="Location"
+            name="location"
+            placeholder="Pin-B1"
+            value={form.location}
+            onChange={(e) => setForm((p) => ({ ...p, location: e.target.value }))}
+            required
+            disabled={readOnly}
+          />
+          <FormField
+            label="Battery"
+            name="battery"
+            placeholder="90%"
+            value={form.battery}
+            onChange={(e) => setForm((p) => ({ ...p, battery: e.target.value }))}
+            disabled={readOnly}
+          />
           <FormSelect
             label="Status"
             name="status"
             value={form.status}
             onChange={(e) =>
-              setForm((prev) => ({
-                ...prev,
-                status: e.target.value as Sensor['status'],
-              }))
+              setForm((p) => ({ ...p, status: e.target.value as Sensor['status'] }))
             }
+            disabled={readOnly}
           >
             <option value="online">Online</option>
             <option value="offline">Offline</option>
           </FormSelect>
           <div className={formStyles.actions}>
-            <Button type="button" variant="export" onClick={closeModal}>
-              Cancel
+            <Button type="button" variant="export" onClick={() => setModalOpen(false)}>
+              {readOnly ? 'Close' : 'Cancel'}
             </Button>
-            <Button type="submit" variant="primary">
-              Register Sensor
-            </Button>
+            {!readOnly ? (
+              <Button type="submit" disabled={saving}>
+                {saving ? 'Saving…' : mode === 'edit' ? 'Save Changes' : 'Add Sensor'}
+              </Button>
+            ) : null}
           </div>
         </form>
       </Modal>
+
+      <ConfirmDialog
+        open={Boolean(deleteId)}
+        message="Delete this sensor? This cannot be undone."
+        confirming={deleting}
+        onCancel={() => setDeleteId(null)}
+        onConfirm={() => void confirmDelete()}
+      />
     </div>
   )
 }

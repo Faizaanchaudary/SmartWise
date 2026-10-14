@@ -1,6 +1,7 @@
-import { useMemo, useState, type FormEvent } from 'react'
+import { useCallback, useState, type FormEvent } from 'react'
 import {
   Button,
+  ConfirmDialog,
   DataTable,
   type Column,
   FormField,
@@ -8,15 +9,24 @@ import {
   Modal,
   PageHeader,
   PageToolbar,
+  PaginationBar,
   RowActions,
   StatusBadge,
 } from '@/components/ui'
 import formStyles from '@/components/ui/FormModal.module.css'
+import { useAuth } from '@/context/AuthContext'
+import { usePaginatedCollection } from '@/hooks/usePaginatedCollection'
 import {
-  residents as initialData,
-  type Resident,
-} from '@/features/facility/data/residents'
+  createResident,
+  deleteResident,
+  listResidents,
+  updateResident,
+} from '@/services/firestore/collections'
+import type { Resident } from '@/types/domain'
+import { exportToCsv } from '@/utils/exportCsv'
 import styles from '@/styles/ManagementPage.module.css'
+
+type ModalMode = 'create' | 'edit' | 'view'
 
 const emptyForm = {
   name: '',
@@ -27,69 +37,139 @@ const emptyForm = {
 }
 
 export function ResidentsPage() {
+  const { profile } = useAuth()
+  const facilityId = profile?.facilityId ?? null
   const [query, setQuery] = useState('')
-  const [rows, setRows] = useState(initialData)
   const [modalOpen, setModalOpen] = useState(false)
+  const [mode, setMode] = useState<ModalMode>('create')
+  const [editingId, setEditingId] = useState<string | null>(null)
   const [form, setForm] = useState(emptyForm)
+  const [saving, setSaving] = useState(false)
+  const [deleteId, setDeleteId] = useState<string | null>(null)
+  const [deleting, setDeleting] = useState(false)
 
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase()
-    if (!q) return rows
-    return rows.filter(
-      (row) =>
-        row.name.toLowerCase().includes(q) ||
-        row.contact.toLowerCase().includes(q) ||
-        row.apartment.toLowerCase().includes(q) ||
-        row.building.toLowerCase().includes(q),
-    )
-  }, [query, rows])
+  const fetcher = useCallback(
+    (args: {
+      search: string
+      cursor: string | null
+      facilityId?: string | null
+    }) =>
+      listResidents({
+        search: args.search,
+        cursor: args.cursor,
+        facilityId: args.facilityId,
+        withTotal: true,
+      }),
+    [],
+  )
 
-  function toggleStatus(id: string) {
-    setRows((prev) =>
-      prev.map((row) =>
-        row.id === id
-          ? { ...row, status: row.status === 'active' ? 'inactive' : 'active' }
-          : row,
-      ),
-    )
-  }
+  const {
+    items,
+    loading,
+    loadingMore,
+    error,
+    hasMore,
+    total,
+    loadMore,
+    refresh,
+    patchItem,
+    removeItem,
+  } = usePaginatedCollection<Resident>(fetcher, {
+    search: query,
+    facilityId,
+    enabled: Boolean(facilityId),
+  })
 
-  function removeRow(id: string) {
-    setRows((prev) => prev.filter((row) => row.id !== id))
-  }
+  const readOnly = mode === 'view'
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (!form.name.trim() || !form.contact.trim()) return
-
-    const newRow: Resident = {
-      id: crypto.randomUUID(),
-      name: form.name.trim(),
-      contact: form.contact.trim(),
-      apartment: form.apartment.trim() || 'A-10',
-      building: form.building.trim() || 'A-10 320',
-      status: form.status,
-    }
-
-    setRows((prev) => [newRow, ...prev])
-    setModalOpen(false)
+  function openCreate() {
+    setMode('create')
+    setEditingId(null)
     setForm(emptyForm)
+    setModalOpen(true)
+  }
+
+  function openEdit(row: Resident, nextMode: 'edit' | 'view') {
+    setMode(nextMode)
+    setEditingId(row.id)
+    setForm({
+      name: row.name,
+      contact: row.contact,
+      apartment: row.apartment,
+      building: row.building,
+      status: row.status,
+    })
+    setModalOpen(true)
+  }
+
+  async function toggleStatus(row: Resident) {
+    const status = row.status === 'active' ? 'inactive' : 'active'
+    await updateResident(row.id, { status })
+    patchItem(row.id, { status })
+  }
+
+  async function confirmDelete() {
+    if (!deleteId) return
+    setDeleting(true)
+    try {
+      await deleteResident(deleteId)
+      removeItem(deleteId)
+      setDeleteId(null)
+    } finally {
+      setDeleting(false)
+    }
+  }
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (readOnly || !facilityId || !form.name.trim()) return
+    setSaving(true)
+    try {
+      const payload = {
+        name: form.name.trim(),
+        contact: form.contact.trim(),
+        apartment: form.apartment.trim(),
+        building: form.building.trim(),
+        status: form.status,
+        facilityId,
+      }
+      if (mode === 'edit' && editingId) {
+        await updateResident(editingId, payload)
+        patchItem(editingId, { ...payload, nameLower: payload.name.toLowerCase() })
+      } else {
+        await createResident(payload)
+        void refresh()
+      }
+      setModalOpen(false)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  function handleExport() {
+    exportToCsv('residents', items, [
+      { key: 'name', header: 'Resident' },
+      { key: 'contact', header: 'Contact' },
+      { key: 'apartment', header: 'Apartment' },
+      { key: 'building', header: 'Building' },
+      { key: 'status', header: 'Status' },
+    ])
   }
 
   const columns: Column<Resident>[] = [
     {
-      key: 'resident',
+      key: 'name',
       header: 'Resident',
       render: (row) => <span className={styles.primaryCell}>{row.name}</span>,
     },
     { key: 'contact', header: 'Contact', render: (row) => row.contact },
-    { key: 'apartments', header: 'Apartments', render: (row) => row.apartment },
+    { key: 'apartment', header: 'Apartments', render: (row) => row.apartment },
     { key: 'building', header: 'Building', render: (row) => row.building },
     {
       key: 'status',
       header: 'Status',
       render: (row) => (
-        <StatusBadge status={row.status} onToggle={() => toggleStatus(row.id)} />
+        <StatusBadge status={row.status} onToggle={() => void toggleStatus(row)} />
       ),
     },
     {
@@ -99,10 +179,13 @@ export function ResidentsPage() {
         <RowActions
           showToggle
           showView
+          showEdit
           showDelete
           toggled={row.status === 'active'}
-          onToggle={() => toggleStatus(row.id)}
-          onDelete={() => removeRow(row.id)}
+          onToggle={() => void toggleStatus(row)}
+          onView={() => openEdit(row, 'view')}
+          onEdit={() => openEdit(row, 'edit')}
+          onDelete={() => setDeleteId(row.id)}
         />
       ),
     },
@@ -110,65 +193,75 @@ export function ResidentsPage() {
 
   return (
     <div className={styles.page}>
-      <PageHeader
-        title="Residents"
-        subtitle="Manage Residents and their apartment assignments."
-      />
+      <PageHeader title="Residents" subtitle="Manage residents in your facility." />
       <PageToolbar
-        searchPlaceholder="Search Institution."
+        searchPlaceholder="Search Residents"
         searchValue={query}
         onSearchChange={setQuery}
-        primaryLabel="Add Residents"
-        onPrimaryClick={() => {
-          setForm(emptyForm)
-          setModalOpen(true)
-        }}
+        primaryLabel="Add Resident"
+        onPrimaryClick={openCreate}
         showExport
+        onExportClick={handleExport}
       />
-      <DataTable columns={columns} rows={filtered} rowKey={(row) => row.id} />
+      {!facilityId ? (
+        <p className={styles.error}>No facility assigned to this admin account.</p>
+      ) : (
+        <>
+          <DataTable columns={columns} rows={items} rowKey={(row) => row.id} />
+          <PaginationBar
+            loading={loading}
+            loadingMore={loadingMore}
+            hasMore={hasMore}
+            total={total}
+            loadedCount={items.length}
+            onLoadMore={loadMore}
+            error={error}
+          />
+        </>
+      )}
 
       <Modal
         open={modalOpen}
         onClose={() => setModalOpen(false)}
-        title="Add Resident"
-        subtitle="Add a resident and assign their apartment."
+        title={
+          mode === 'create'
+            ? 'Add Resident'
+            : mode === 'edit'
+              ? 'Edit Resident'
+              : 'Resident Details'
+        }
+        subtitle="Create or update a resident record."
       >
-        <form className={formStyles.form} onSubmit={handleSubmit}>
+        <form className={formStyles.form} onSubmit={(e) => void handleSubmit(e)}>
           <FormField
-            label="Resident Name"
+            label="Name"
             name="name"
-            placeholder="Jhon Smith"
             value={form.name}
-            onChange={(e) => setForm((prev) => ({ ...prev, name: e.target.value }))}
+            onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))}
             required
+            disabled={readOnly}
           />
           <FormField
             label="Contact"
             name="contact"
-            type="email"
-            placeholder="Jhon@gmail.com"
             value={form.contact}
-            onChange={(e) => setForm((prev) => ({ ...prev, contact: e.target.value }))}
-            required
+            onChange={(e) => setForm((p) => ({ ...p, contact: e.target.value }))}
+            disabled={readOnly}
           />
           <div className={formStyles.row}>
             <FormField
               label="Apartment"
               name="apartment"
-              placeholder="A-10"
               value={form.apartment}
-              onChange={(e) =>
-                setForm((prev) => ({ ...prev, apartment: e.target.value }))
-              }
+              onChange={(e) => setForm((p) => ({ ...p, apartment: e.target.value }))}
+              disabled={readOnly}
             />
             <FormField
               label="Building"
               name="building"
-              placeholder="A-10 320"
               value={form.building}
-              onChange={(e) =>
-                setForm((prev) => ({ ...prev, building: e.target.value }))
-              }
+              onChange={(e) => setForm((p) => ({ ...p, building: e.target.value }))}
+              disabled={readOnly}
             />
           </div>
           <FormSelect
@@ -176,25 +269,36 @@ export function ResidentsPage() {
             name="status"
             value={form.status}
             onChange={(e) =>
-              setForm((prev) => ({
-                ...prev,
+              setForm((p) => ({
+                ...p,
                 status: e.target.value as Resident['status'],
               }))
             }
+            disabled={readOnly}
           >
             <option value="active">Active</option>
             <option value="inactive">Inactive</option>
           </FormSelect>
           <div className={formStyles.actions}>
             <Button type="button" variant="export" onClick={() => setModalOpen(false)}>
-              Cancel
+              {readOnly ? 'Close' : 'Cancel'}
             </Button>
-            <Button type="submit" variant="primary">
-              Add Resident
-            </Button>
+            {!readOnly ? (
+              <Button type="submit" disabled={saving}>
+                {saving ? 'Saving…' : mode === 'edit' ? 'Save Changes' : 'Add Resident'}
+              </Button>
+            ) : null}
           </div>
         </form>
       </Modal>
+
+      <ConfirmDialog
+        open={Boolean(deleteId)}
+        message="Delete this resident? This cannot be undone."
+        confirming={deleting}
+        onCancel={() => setDeleteId(null)}
+        onConfirm={() => void confirmDelete()}
+      />
     </div>
   )
 }

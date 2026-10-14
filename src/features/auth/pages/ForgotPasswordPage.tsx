@@ -3,16 +3,30 @@ import { Link } from 'react-router-dom'
 import loginIcon from '@/assets/icons/login-icon.svg'
 import { Button, Input } from '@/components/ui'
 import { ROUTES } from '@/constants'
+import { resetPassword } from '@/services/auth.service'
 import pageStyles from './LoginPage.module.css'
 import styles from './ForgotPasswordPage.module.css'
 
 export function ForgotPasswordPage() {
   const [email, setEmail] = useState('')
   const [submitted, setSubmitted] = useState(false)
+  const [error, setError] = useState('')
+  const [submitting, setSubmitting] = useState(false)
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!email.trim()) return
+
+    setSubmitting(true)
+    setError('')
+    const result = await resetPassword(email)
+    setSubmitting(false)
+
+    if (!result.success) {
+      setError(result.message ?? 'Unable to send reset email')
+      return
+    }
+
     setSubmitted(true)
   }
 
@@ -55,8 +69,15 @@ export function ForgotPasswordPage() {
               required
             />
 
-            <Button type="submit" fullWidth className={styles.submit}>
-              Send Reset Link
+            {error ? <p className={styles.error}>{error}</p> : null}
+
+            <Button
+              type="submit"
+              fullWidth
+              className={styles.submit}
+              disabled={submitting}
+            >
+              {submitting ? 'Sending…' : 'Send Reset Link'}
             </Button>
 
             <Link to={ROUTES.LOGIN} className={styles.backLink}>

@@ -1,0 +1,112 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function userDoc() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function hasRole(role) {
+      return isSignedIn() && userDoc().role == role;
+    }
+
+    function isSuperAdmin() {
+      return hasRole('super_admin');
+    }
+
+    function isFacilityAdmin() {
+      return hasRole('facility_admin');
+    }
+
+    function isAdmin() {
+      return isSuperAdmin() || isFacilityAdmin();
+    }
+
+    function facilityId() {
+      return userDoc().facilityId;
+    }
+
+    match /users/{userId} {
+      allow read: if isSignedIn() && (request.auth.uid == userId || isAdmin());
+      allow create: if isSuperAdmin();
+      allow update: if isSuperAdmin()
+        || (isSignedIn()
+          && request.auth.uid == userId
+          && !request.resource.data.diff(resource.data).affectedKeys()
+            .hasAny(['role', 'facilityId', 'status', 'email', 'emailLower']));
+      allow delete: if isSuperAdmin();
+    }
+
+    match /stats/{docId} {
+      allow read: if isAdmin();
+      allow write: if isSuperAdmin();
+    }
+
+    match /institutions/{id} {
+      allow read: if isAdmin();
+      allow write: if isSuperAdmin();
+    }
+
+    match /drivers/{id} {
+      allow read: if isAdmin();
+      allow create, update: if isAdmin();
+      allow delete: if isSuperAdmin() || isFacilityAdmin();
+    }
+
+    match /sensors/{id} {
+      allow read: if isAdmin();
+      allow write: if isAdmin();
+    }
+
+    match /residents/{id} {
+      allow read: if isAdmin()
+        && (isSuperAdmin() || resource.data.facilityId == facilityId());
+      allow create: if isAdmin()
+        && (isSuperAdmin() || request.resource.data.facilityId == facilityId());
+      allow update, delete: if isAdmin()
+        && (isSuperAdmin() || resource.data.facilityId == facilityId());
+    }
+
+    match /pickupRequests/{id} {
+      allow read: if isAdmin()
+        && (isSuperAdmin()
+          || resource.data.facilityId == null
+          || resource.data.facilityId == facilityId());
+      allow create: if isAdmin()
+        && (isSuperAdmin()
+          || request.resource.data.facilityId == facilityId());
+      allow update: if isAdmin()
+        && (isSuperAdmin() || resource.data.facilityId == facilityId());
+      allow delete: if isSuperAdmin()
+        || (isFacilityAdmin() && resource.data.facilityId == facilityId());
+    }
+
+    match /announcements/{id} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin();
+    }
+
+    match /driverMonitoring/{id} {
+      allow read: if isAdmin();
+      allow write: if isAdmin();
+    }
+
+    match /alerts/{id} {
+      allow read: if isAdmin();
+      allow write: if isSuperAdmin();
+    }
+
+    match /notifications/{id} {
+      allow read: if isSignedIn();
+      allow write: if isSuperAdmin();
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
