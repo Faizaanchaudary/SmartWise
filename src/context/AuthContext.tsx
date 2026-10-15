@@ -43,9 +43,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (nextUser) => {
-      setUser(nextUser)
-
       if (!nextUser) {
+        setUser(null)
         setProfile(null)
         localStorage.removeItem(AUTH_STORAGE_KEY)
         setLoading(false)
@@ -54,13 +53,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       try {
         const nextProfile = await getUserProfile(nextUser.uid)
-        setProfile(nextProfile)
-        if (nextProfile) {
-          localStorage.setItem(AUTH_STORAGE_KEY, nextProfile.role)
-        } else {
+
+        // Inactive / missing profile must not keep a session (prevents blank refresh)
+        if (!nextProfile || nextProfile.status !== 'active') {
+          await logoutService()
+          setUser(null)
+          setProfile(null)
           localStorage.removeItem(AUTH_STORAGE_KEY)
+          setLoading(false)
+          return
         }
+
+        setUser(nextUser)
+        setProfile(nextProfile)
+        localStorage.setItem(AUTH_STORAGE_KEY, nextProfile.role)
       } catch {
+        setUser(null)
         setProfile(null)
         localStorage.removeItem(AUTH_STORAGE_KEY)
       } finally {

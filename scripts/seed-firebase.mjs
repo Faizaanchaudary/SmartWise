@@ -45,15 +45,15 @@ const USERS = [
     email: 'superadmin@gmail.com',
     password: 'Abcd@123',
     profile: {
-      name: 'Super Admin',
-      nameLower: 'super admin',
+      name: 'Faizan Abbas',
+      nameLower: 'faizan abbas',
       email: 'superadmin@gmail.com',
       emailLower: 'superadmin@gmail.com',
       role: 'super_admin',
       roleLabel: 'Super Admin',
       status: 'active',
       facilityId: null,
-      displayName: 'Super Admin',
+      displayName: 'Faizan Abbas',
     },
   },
   {
@@ -291,6 +291,52 @@ const seedData = {
       driverId: `drv_${i + 1}`,
     },
   })),
+  notifications: [
+    {
+      id: 'notif_1',
+      data: {
+        title: '3 Critical Alerts',
+        message: 'Sensors need attention at Maple Senior Living.',
+        type: 'critical',
+        audience: 'all',
+        facilityId: FACILITY_ID,
+        readBy: [],
+      },
+    },
+    {
+      id: 'notif_2',
+      data: {
+        title: 'Pickup Completed',
+        message: 'Driver Robert Davis finished route #218.',
+        type: 'info',
+        audience: 'all',
+        facilityId: FACILITY_ID,
+        readBy: [],
+      },
+    },
+    {
+      id: 'notif_3',
+      data: {
+        title: 'Low Battery',
+        message: 'Sensor SEN-001 battery dropped to 18%.',
+        type: 'warning',
+        audience: 'facility_admin',
+        facilityId: FACILITY_ID,
+        readBy: [],
+      },
+    },
+    {
+      id: 'notif_4',
+      data: {
+        title: 'New Institution Added',
+        message: 'Maple Senior Living was registered successfully.',
+        type: 'info',
+        audience: 'super_admin',
+        facilityId: null,
+        readBy: [],
+      },
+    },
+  ],
   alerts: [
     {
       id: 'alert_1',

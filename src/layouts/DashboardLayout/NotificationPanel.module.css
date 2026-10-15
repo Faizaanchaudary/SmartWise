@@ -47,6 +47,15 @@
   text-decoration: underline;
 }
 
+.empty {
+  margin: 0;
+  padding: 28px 18px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--color-text-secondary);
+  font-family: var(--font-jakarta);
+}
+
 .list {
   list-style: none;
   max-height: 320px;

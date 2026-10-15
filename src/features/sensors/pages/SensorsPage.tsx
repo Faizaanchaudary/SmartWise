@@ -21,6 +21,7 @@ import {
   listSensors,
   updateSensor,
 } from '@/services/firestore/collections'
+import { createNotification } from '@/services/firestore/notifications.service'
 import type { Sensor } from '@/types/domain'
 import { exportToCsv } from '@/utils/exportCsv'
 import styles from '@/styles/ManagementPage.module.css'
@@ -84,9 +85,20 @@ export function SensorsPage() {
     setModalOpen(true)
   }
 
-  async function toggleEnabled(row: Sensor) {
-    await updateSensor(row.id, { enabled: !row.enabled })
-    patchItem(row.id, { enabled: !row.enabled })
+  async function toggleStatus(row: Sensor) {
+    const status = row.status === 'online' ? 'offline' : 'online'
+    await updateSensor(row.id, { status })
+    patchItem(row.id, { status })
+
+    if (status === 'offline') {
+      void createNotification({
+        title: 'Sensor Offline',
+        message: `${row.sensorId} at ${row.location} went offline.`,
+        type: 'critical',
+        audience: 'all',
+        facilityId: row.facilityId,
+      })
+    }
   }
 
   async function confirmDelete() {
@@ -153,7 +165,12 @@ export function SensorsPage() {
     {
       key: 'status',
       header: 'Status',
-      render: (row) => <StatusBadge status={row.status} showToggle={false} />,
+      render: (row) => (
+        <StatusBadge
+          status={row.status}
+          onToggle={() => void toggleStatus(row)}
+        />
+      ),
     },
     {
       key: 'actions',
@@ -164,8 +181,8 @@ export function SensorsPage() {
           showView
           showEdit
           showDelete
-          toggled={row.enabled}
-          onToggle={() => void toggleEnabled(row)}
+          toggled={row.status === 'online'}
+          onToggle={() => void toggleStatus(row)}
           onView={() => openEdit(row, 'view')}
           onEdit={() => openEdit(row, 'edit')}
           onDelete={() => setDeleteId(row.id)}

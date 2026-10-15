@@ -101,8 +101,11 @@ service cloud.firestore {
     }
 
     match /notifications/{id} {
-      allow read: if isSignedIn();
-      allow write: if isSuperAdmin();
+      allow read: if isAdmin();
+      allow create: if isAdmin();
+      allow update: if isSignedIn()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['readBy']);
+      allow delete: if isSuperAdmin();
     }
 
     match /{document=**} {

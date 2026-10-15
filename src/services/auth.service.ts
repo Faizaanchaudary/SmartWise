@@ -60,7 +60,7 @@ export async function login(
       return {
         success: false,
         data: null as never,
-        message: 'This account is not active',
+        message: 'Your account is inactive. Please contact an administrator.',
       }
     }
 

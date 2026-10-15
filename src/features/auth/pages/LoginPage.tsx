@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
 import loginIcon from '@/assets/icons/login-icon.svg'
 import { PageLoader } from '@/components/ui'
+import { useToast } from '@/components/ui/Toast'
 import { LoginForm, type LoginFormValues } from '@/features/auth/components/LoginForm'
 import { ROUTES } from '@/constants'
 import { useAuth } from '@/context/AuthContext'
@@ -9,6 +10,7 @@ import styles from './LoginPage.module.css'
 
 export function LoginPage() {
   const navigate = useNavigate()
+  const toast = useToast()
   const { login, user, role, loading } = useAuth()
   const [error, setError] = useState('')
   const [submitting, setSubmitting] = useState(false)
@@ -33,7 +35,9 @@ export function LoginPage() {
     const result = await login(values.email.trim(), values.password)
 
     if (!result.success || !result.profile) {
-      setError(result.message ?? 'Invalid email or password')
+      const message = result.message ?? 'Invalid email or password'
+      setError(message)
+      toast.error(message)
       setSubmitting(false)
       return
     }

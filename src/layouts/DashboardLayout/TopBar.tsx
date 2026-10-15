@@ -1,6 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { BellIcon, MenuIcon, PageMarkerIcon, SearchIcon } from '@/components/icons'
-import { notifications as initialNotifications } from '@/data/notifications'
+import { useAuth } from '@/context/AuthContext'
+import {
+  markAllNotificationsRead,
+  subscribeToNotifications,
+  type NotificationItem,
+} from '@/services/firestore/notifications.service'
 import { NotificationPanel } from './NotificationPanel'
 import styles from './TopBar.module.css'
 
@@ -10,10 +15,30 @@ type TopBarProps = {
 }
 
 export function TopBar({ title = 'Overview', onMenuClick }: TopBarProps) {
+  const { user, role, profile } = useAuth()
   const [open, setOpen] = useState(false)
-  const [items, setItems] = useState(initialNotifications)
+  const [items, setItems] = useState<NotificationItem[]>([])
+  const [marking, setMarking] = useState(false)
   const wrapRef = useRef<HTMLDivElement>(null)
   const unreadCount = items.filter((item) => item.unread).length
+
+  useEffect(() => {
+    if (!user || !role) {
+      setItems([])
+      return
+    }
+
+    const unsubscribe = subscribeToNotifications(
+      {
+        uid: user.uid,
+        role,
+        facilityId: profile?.facilityId ?? null,
+      },
+      setItems,
+    )
+
+    return unsubscribe
+  }, [user, role, profile?.facilityId])
 
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
@@ -26,8 +51,14 @@ export function TopBar({ title = 'Overview', onMenuClick }: TopBarProps) {
     return () => document.removeEventListener('mousedown', handleClickOutside)
   }, [])
 
-  function markAllRead() {
-    setItems((prev) => prev.map((item) => ({ ...item, unread: false })))
+  async function markAllRead() {
+    if (!user || marking) return
+    setMarking(true)
+    try {
+      await markAllNotificationsRead(items, user.uid)
+    } finally {
+      setMarking(false)
+    }
   }
 
   return (
@@ -69,7 +100,7 @@ export function TopBar({ title = 'Overview', onMenuClick }: TopBarProps) {
         {open ? (
           <NotificationPanel
             items={items}
-            onMarkAllRead={markAllRead}
+            onMarkAllRead={() => void markAllRead()}
             onViewAll={() => setOpen(false)}
           />
         ) : null}

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { ROUTES } from '@/constants'
 import {
@@ -15,6 +15,7 @@ import {
   CloseIcon,
   LogoutIcon,
 } from '@/components/icons'
+import { getInitials, resolveDisplayName } from '@/utils/userDisplay'
 import styles from './Sidebar.module.css'
 
 type SidebarProps = {
@@ -28,7 +29,7 @@ export function Sidebar({ open, onClose, navItems, profile }: SidebarProps) {
   const [menuOpen, setMenuOpen] = useState(false)
   const menuRef = useRef<HTMLDivElement>(null)
   const navigate = useNavigate()
-  const { role, clearRole } = useAuth()
+  const { role, profile: authProfile, user, clearRole } = useAuth()
   const location = useLocation()
   const isFacilityPath = location.pathname.startsWith('/facility')
 
@@ -37,13 +38,26 @@ export function Sidebar({ open, onClose, navItems, profile }: SidebarProps) {
     (role === 'facility_admin' || isFacilityPath
       ? FACILITY_ADMIN_NAV
       : SUPER_ADMIN_NAV)
-  const profileInfo =
-    profile ??
-    PROFILE_BY_ROLE[
+
+  const profileInfo = useMemo<ProfileInfo>(() => {
+    if (profile) return profile
+
+    const roleKey =
       role === 'facility_admin' || isFacilityPath
         ? 'facility_admin'
         : 'super_admin'
-    ]
+
+    const name = resolveDisplayName({
+      displayName: authProfile?.displayName ?? user?.displayName,
+      email: authProfile?.email ?? user?.email,
+      fallback: PROFILE_BY_ROLE[roleKey].name,
+    })
+
+    return {
+      name,
+      initials: getInitials(name),
+    }
+  }, [profile, role, isFacilityPath, authProfile, user])
 
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
@@ -107,7 +121,9 @@ export function Sidebar({ open, onClose, navItems, profile }: SidebarProps) {
             onClick={() => setMenuOpen((prev) => !prev)}
           >
             <span className={styles.avatar}>{profileInfo.initials}</span>
-            <span className={styles.profileName}>{profileInfo.name}</span>
+            <span className={styles.profileName} title={profileInfo.name}>
+              {profileInfo.name}
+            </span>
             <ChevronDownIcon
               className={`${styles.chevron} ${menuOpen ? styles.chevronOpen : ''}`}
             />
