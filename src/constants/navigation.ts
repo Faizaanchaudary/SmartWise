@@ -60,8 +60,8 @@ export const FACILITY_ADMIN_NAV: NavItem[] = [
 ]
 
 export const PROFILE_BY_ROLE: Record<UserRole, ProfileInfo> = {
-  super_admin: { initials: 'SA', name: 'Super Admin' },
-  facility_admin: { initials: 'FA', name: 'Facility Admin' },
+  super_admin: { initials: 'U', name: 'User' },
+  facility_admin: { initials: 'U', name: 'User' },
 }
 
 export const PAGE_TITLES: Record<string, string> = {

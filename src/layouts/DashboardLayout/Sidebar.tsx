@@ -48,7 +48,7 @@ export function Sidebar({ open, onClose, navItems, profile }: SidebarProps) {
         : 'super_admin'
 
     const name = resolveDisplayName({
-      displayName: authProfile?.displayName ?? user?.displayName,
+      displayName: authProfile?.displayName || user?.displayName,
       email: authProfile?.email ?? user?.email,
       fallback: PROFILE_BY_ROLE[roleKey].name,
     })
@@ -57,7 +57,7 @@ export function Sidebar({ open, onClose, navItems, profile }: SidebarProps) {
       name,
       initials: getInitials(name),
     }
-  }, [profile, role, isFacilityPath, authProfile, user])
+  }, [profile, role, isFacilityPath, authProfile?.displayName, authProfile?.email, user?.displayName, user?.email])
 
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
