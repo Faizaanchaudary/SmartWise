@@ -7,7 +7,7 @@ import { StatCard } from '@/features/dashboard/components/StatCard'
 import { WasteDistributionChart } from '@/features/dashboard/components/WasteDistributionChart'
 import type { StatCardData } from '@/features/dashboard/data/overview'
 import { getOverviewStats } from '@/services/firestore/overview.service'
-import { resolveDisplayName } from '@/utils/userDisplay'
+import { getTimeOfDayGreeting, resolveDisplayName } from '@/utils/userDisplay'
 import styles from './OverviewPage.module.css'
 
 type OverviewPageProps = {
@@ -28,7 +28,7 @@ export function OverviewPage({ greeting }: OverviewPageProps) {
       email: profile?.email ?? user?.email,
       fallback: 'there',
     })
-    return `Good Morning ${name} 👋`
+    return `${getTimeOfDayGreeting()} ${name} 👋`
   }, [greeting, profile?.displayName, profile?.email, user?.displayName, user?.email])
 
   useEffect(() => {
