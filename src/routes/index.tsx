@@ -1,5 +1,9 @@
 import { Navigate, Route, Routes } from 'react-router-dom'
-import { ForgotPasswordPage, LoginPage } from '@/features/auth'
+import {
+  AuthActionPage,
+  ForgotPasswordPage,
+  LoginPage,
+} from '@/features/auth'
 import { OverviewPage } from '@/features/dashboard'
 import { DriversPage } from '@/features/drivers'
 import {
@@ -22,6 +26,7 @@ export function AppRouter() {
     <Routes>
       <Route path={ROUTES.LOGIN} element={<LoginPage />} />
       <Route path={ROUTES.FORGOT_PASSWORD} element={<ForgotPasswordPage />} />
+      <Route path={ROUTES.AUTH_ACTION} element={<AuthActionPage />} />
 
       <Route element={<ProtectedRoute />}>
         <Route element={<DashboardLayout />}>

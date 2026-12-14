@@ -26,18 +26,43 @@ service cloud.firestore {
       return isSuperAdmin() || isFacilityAdmin();
     }
 
+    function isResident() {
+      return hasRole('resident');
+    }
+
+    function isDriver() {
+      return hasRole('driver');
+    }
+
     function facilityId() {
       return userDoc().facilityId;
     }
 
+    function residentId() {
+      return userDoc().residentId;
+    }
+
+    function driverId() {
+      return userDoc().driverId;
+    }
+
+    function sameFacility(data) {
+      return data.facilityId == facilityId();
+    }
+
     match /users/{userId} {
       allow read: if isSignedIn() && (request.auth.uid == userId || isAdmin());
-      allow create: if isSuperAdmin();
+      // Super admin creates admins; residents/drivers create their own profile at signup
+      allow create: if isSuperAdmin()
+        || (isSignedIn()
+          && request.auth.uid == userId
+          && request.resource.data.role in ['resident', 'driver']
+          && request.resource.data.status == 'active');
       allow update: if isSuperAdmin()
         || (isSignedIn()
           && request.auth.uid == userId
           && !request.resource.data.diff(resource.data).affectedKeys()
-            .hasAny(['role', 'facilityId', 'status', 'email', 'emailLower']));
+            .hasAny(['role', 'facilityId', 'status', 'email', 'emailLower', 'residentId', 'driverId']));
       allow delete: if isSuperAdmin();
     }
 
@@ -47,40 +72,94 @@ service cloud.firestore {
     }
 
     match /institutions/{id} {
-      allow read: if isAdmin();
+      allow read: if isAdmin()
+        || (isSignedIn() && (isResident() || isDriver()) && id == facilityId());
       allow write: if isSuperAdmin();
     }
 
     match /drivers/{id} {
-      allow read: if isAdmin();
-      allow create, update: if isAdmin();
+      allow read: if isAdmin()
+        || (isDriver() && (resource.data.authUid == request.auth.uid || id == driverId()))
+        || (isResident() && sameFacility(resource.data));
+      allow create: if isAdmin()
+        || (isDriver()
+          && request.resource.data.authUid == request.auth.uid
+          && request.resource.data.facilityId == facilityId());
+      allow update: if isAdmin()
+        || (isDriver()
+          && resource.data.authUid == request.auth.uid
+          && !request.resource.data.diff(resource.data).affectedKeys()
+            .hasAny(['authUid', 'facilityId', 'email']));
       allow delete: if isSuperAdmin() || isFacilityAdmin();
     }
 
     match /sensors/{id} {
-      allow read: if isAdmin();
+      allow read: if isAdmin()
+        || (isSignedIn() && (isResident() || isDriver()) && sameFacility(resource.data));
       allow write: if isAdmin();
     }
 
     match /residents/{id} {
-      allow read: if isAdmin()
-        && (isSuperAdmin() || resource.data.facilityId == facilityId());
-      allow create: if isAdmin()
-        && (isSuperAdmin() || request.resource.data.facilityId == facilityId());
-      allow update, delete: if isAdmin()
+      allow read: if (isAdmin()
+          && (isSuperAdmin() || resource.data.facilityId == facilityId()))
+        || (isResident() && (resource.data.authUid == request.auth.uid || id == residentId()))
+        || (isDriver() && sameFacility(resource.data));
+      allow create: if (isAdmin()
+          && (isSuperAdmin() || request.resource.data.facilityId == facilityId()))
+        || (isResident()
+          && request.resource.data.authUid == request.auth.uid
+          && request.resource.data.facilityId == facilityId());
+      allow update: if (isAdmin()
+          && (isSuperAdmin() || resource.data.facilityId == facilityId()))
+        || (isResident()
+          && resource.data.authUid == request.auth.uid
+          && !request.resource.data.diff(resource.data).affectedKeys()
+            .hasAny(['authUid', 'facilityId']));
+      allow delete: if isAdmin()
         && (isSuperAdmin() || resource.data.facilityId == facilityId());
     }
 
     match /pickupRequests/{id} {
-      allow read: if isAdmin()
-        && (isSuperAdmin()
-          || resource.data.facilityId == null
-          || resource.data.facilityId == facilityId());
-      allow create: if isAdmin()
-        && (isSuperAdmin()
-          || request.resource.data.facilityId == facilityId());
-      allow update: if isAdmin()
-        && (isSuperAdmin() || resource.data.facilityId == facilityId());
+      allow read: if (isAdmin()
+          && (isSuperAdmin()
+            || resource.data.facilityId == null
+            || resource.data.facilityId == facilityId()))
+        || (isResident()
+          && (resource.data.residentId == residentId()
+            || resource.data.createdByUid == request.auth.uid))
+        || (isDriver()
+          && sameFacility(resource.data)
+          && (resource.data.status == 'pending'
+            || resource.data.driverId == driverId()));
+
+      allow create: if (isAdmin()
+          && (isSuperAdmin() || request.resource.data.facilityId == facilityId()))
+        || (isResident()
+          && request.resource.data.residentId == residentId()
+          && request.resource.data.createdByUid == request.auth.uid
+          && request.resource.data.facilityId == facilityId()
+          && request.resource.data.status == 'pending');
+
+      allow update: if (isAdmin()
+          && (isSuperAdmin() || resource.data.facilityId == facilityId()))
+        || (isResident()
+          && resource.data.residentId == residentId()
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['status', 'updatedAt', 'feedbackRating', 'feedbackComment', 'cancelledAt'])
+          && request.resource.data.status in ['cancelled', 'completed', 'pending', 'assigned', 'in_progress'])
+        || (isDriver()
+          && sameFacility(resource.data)
+          && (
+            // Accept / decline pending jobs
+            (resource.data.status == 'pending'
+              && request.resource.data.driverId == driverId()
+              && request.resource.data.status in ['assigned', 'declined'])
+            // Progress own assigned jobs
+            || (resource.data.driverId == driverId()
+              && request.resource.data.driverId == driverId()
+              && request.resource.data.status in ['in_progress', 'completed', 'cancelled', 'assigned'])
+          ));
+
       allow delete: if isSuperAdmin()
         || (isFacilityAdmin() && resource.data.facilityId == facilityId());
     }
@@ -91,8 +170,17 @@ service cloud.firestore {
     }
 
     match /driverMonitoring/{id} {
-      allow read: if isAdmin();
-      allow write: if isAdmin();
+      allow read: if isAdmin()
+        || (isDriver() && resource.data.driverId == driverId());
+      allow create: if isAdmin()
+        || (isDriver()
+          && request.resource.data.driverId == driverId()
+          && request.resource.data.facilityId == facilityId());
+      allow update: if isAdmin()
+        || (isDriver()
+          && resource.data.driverId == driverId()
+          && !request.resource.data.diff(resource.data).affectedKeys()
+            .hasAny(['driverId', 'facilityId']));
     }
 
     match /alerts/{id} {
@@ -101,11 +189,36 @@ service cloud.firestore {
     }
 
     match /notifications/{id} {
-      allow read: if isAdmin();
-      allow create: if isAdmin();
+      allow read: if isAdmin()
+        || (isSignedIn()
+          && (
+            resource.data.userId == request.auth.uid
+            || resource.data.audience == 'all'
+            || resource.data.audience == userDoc().role
+            || (resource.data.facilityId == facilityId()
+              && resource.data.audience in ['facility', 'residents', 'drivers', 'Residents', 'Drivers'])
+          ));
+      allow create: if isAdmin()
+        || (isSignedIn()
+          && request.resource.data.userId is string
+          && request.resource.data.keys().hasAll(['title', 'message', 'type', 'createdAt']));
       allow update: if isSignedIn()
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['readBy']);
       allow delete: if isSuperAdmin();
+    }
+
+    match /authOtps/{emailId} {
+      allow read, write: if false;
+    }
+
+    match /reviews/{id} {
+      allow read: if isAdmin()
+        || (isResident() && resource.data.residentId == residentId())
+        || (isDriver() && resource.data.driverId == driverId());
+      allow create: if isResident()
+        && request.resource.data.residentId == residentId()
+        && request.resource.data.createdByUid == request.auth.uid;
+      allow update, delete: if isSuperAdmin();
     }
 
     match /{document=**} {

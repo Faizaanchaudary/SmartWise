@@ -1,4 +1,4 @@
-import { useCallback, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import {
   Button,
   ConfirmDialog,
@@ -18,11 +18,12 @@ import { usePaginatedCollection } from '@/hooks/usePaginatedCollection'
 import {
   createSensor,
   deleteSensor,
+  listInstitutions,
   listSensors,
   updateSensor,
 } from '@/services/firestore/collections'
 import { createNotification } from '@/services/firestore/notifications.service'
-import type { Sensor } from '@/types/domain'
+import type { Institution, Sensor } from '@/types/domain'
 import { exportToCsv } from '@/utils/exportCsv'
 import styles from '@/styles/ManagementPage.module.css'
 
@@ -30,9 +31,18 @@ type ModalMode = 'create' | 'edit' | 'view'
 
 const emptyForm = {
   sensorId: '',
+  externalDeviceId: '',
   location: '',
   battery: '',
+  fillPercent: '',
+  facilityId: 'inst_maple',
+  provider: 'sensoneo',
   status: 'online' as Sensor['status'],
+}
+
+function formatFill(value?: number | null) {
+  if (typeof value !== 'number' || Number.isNaN(value)) return '—'
+  return `${Math.round(value)}%`
 }
 
 export function SensorsPage() {
@@ -44,6 +54,7 @@ export function SensorsPage() {
   const [saving, setSaving] = useState(false)
   const [deleteId, setDeleteId] = useState<string | null>(null)
   const [deleting, setDeleting] = useState(false)
+  const [facilities, setFacilities] = useState<Institution[]>([])
 
   const fetcher = useCallback(
     (args: { search: string; cursor: string | null }) =>
@@ -64,6 +75,12 @@ export function SensorsPage() {
     removeItem,
   } = usePaginatedCollection<Sensor>(fetcher, { search: query })
 
+  useEffect(() => {
+    void listInstitutions({ pageSize: 100 })
+      .then((page) => setFacilities(page.items))
+      .catch(() => setFacilities([]))
+  }, [])
+
   const readOnly = mode === 'view'
 
   function openCreate() {
@@ -78,8 +95,13 @@ export function SensorsPage() {
     setEditingId(row.id)
     setForm({
       sensorId: row.sensorId,
+      externalDeviceId: row.externalDeviceId || '',
       location: row.location,
       battery: row.battery,
+      fillPercent:
+        typeof row.fillPercent === 'number' ? String(row.fillPercent) : '',
+      facilityId: row.facilityId || 'inst_maple',
+      provider: row.provider || 'sensoneo',
       status: row.status,
     })
     setModalOpen(true)
@@ -119,13 +141,26 @@ export function SensorsPage() {
     if (!form.sensorId.trim() || !form.location.trim()) return
     setSaving(true)
     try {
+      const fillParsed = form.fillPercent.trim()
+        ? Number.parseFloat(form.fillPercent)
+        : null
+      const fillPercent =
+        fillParsed != null && Number.isFinite(fillParsed)
+          ? Math.max(0, Math.min(100, Math.round(fillParsed)))
+          : null
+      const facility = facilities.find((item) => item.id === form.facilityId)
       const payload = {
         sensorId: form.sensorId.trim(),
+        externalDeviceId:
+          form.externalDeviceId.trim() || form.sensorId.trim(),
         location: form.location.trim(),
         battery: form.battery.trim() || '100%',
+        fillPercent,
         status: form.status,
         enabled: true,
-        facilityId: null as string | null,
+        provider: form.provider.trim() || 'sensoneo',
+        facilityId: form.facilityId || null,
+        facility: facility?.name,
       }
       if (mode === 'edit' && editingId) {
         await updateSensor(editingId, payload)
@@ -147,10 +182,13 @@ export function SensorsPage() {
   function handleExport() {
     exportToCsv('sensors', items, [
       { key: 'sensorId', header: 'Sensor ID' },
+      { key: 'externalDeviceId', header: 'External Device ID' },
       { key: 'location', header: 'Location' },
+      { key: 'fillPercent', header: 'Fill %' },
       { key: 'battery', header: 'Battery' },
+      { key: 'facilityId', header: 'Facility' },
       { key: 'status', header: 'Status' },
-      { key: 'enabled', header: 'Enabled' },
+      { key: 'provider', header: 'Provider' },
     ])
   }
 
@@ -161,7 +199,17 @@ export function SensorsPage() {
       render: (row) => <span className={styles.primaryCell}>{row.sensorId}</span>,
     },
     { key: 'location', header: 'Location', render: (row) => row.location },
+    {
+      key: 'fillPercent',
+      header: 'Fill',
+      render: (row) => formatFill(row.fillPercent),
+    },
     { key: 'battery', header: 'Battery', render: (row) => row.battery },
+    {
+      key: 'facilityId',
+      header: 'Facility',
+      render: (row) => row.facility || row.facilityId || '—',
+    },
     {
       key: 'status',
       header: 'Status',
@@ -193,7 +241,10 @@ export function SensorsPage() {
 
   return (
     <div className={styles.page}>
-      <PageHeader title="Sensors" subtitle="Monitor waste bin sensors across facilities." />
+      <PageHeader
+        title="Sensors"
+        subtitle="Link Sensoneo devices and monitor live bin fill levels."
+      />
       <PageToolbar
         searchPlaceholder="Search Sensors"
         searchValue={query}
@@ -222,7 +273,7 @@ export function SensorsPage() {
         title={
           mode === 'create' ? 'Add Sensor' : mode === 'edit' ? 'Edit Sensor' : 'Sensor Details'
         }
-        subtitle="Register or update a sensor device."
+        subtitle="Map a Sensoneo device to a facility bin."
       >
         <form className={formStyles.form} onSubmit={(e) => void handleSubmit(e)}>
           <FormField
@@ -235,12 +286,47 @@ export function SensorsPage() {
             disabled={readOnly}
           />
           <FormField
+            label="Sensoneo Device ID"
+            name="externalDeviceId"
+            placeholder="Same as Sensoneo serial / device id"
+            value={form.externalDeviceId}
+            onChange={(e) =>
+              setForm((p) => ({ ...p, externalDeviceId: e.target.value }))
+            }
+            disabled={readOnly}
+          />
+          <FormField
             label="Location"
             name="location"
-            placeholder="Pin-B1"
+            placeholder="Home bin / Pin-B1"
             value={form.location}
             onChange={(e) => setForm((p) => ({ ...p, location: e.target.value }))}
             required
+            disabled={readOnly}
+          />
+          <FormSelect
+            label="Facility"
+            name="facilityId"
+            value={form.facilityId}
+            onChange={(e) => setForm((p) => ({ ...p, facilityId: e.target.value }))}
+            disabled={readOnly}
+          >
+            {facilities.length === 0 ? (
+              <option value="inst_maple">inst_maple</option>
+            ) : (
+              facilities.map((facility) => (
+                <option key={facility.id} value={facility.id}>
+                  {facility.name}
+                </option>
+              ))
+            )}
+          </FormSelect>
+          <FormField
+            label="Fill %"
+            name="fillPercent"
+            placeholder="Updated live by Sensoneo"
+            value={form.fillPercent}
+            onChange={(e) => setForm((p) => ({ ...p, fillPercent: e.target.value }))}
             disabled={readOnly}
           />
           <FormField
@@ -251,6 +337,16 @@ export function SensorsPage() {
             onChange={(e) => setForm((p) => ({ ...p, battery: e.target.value }))}
             disabled={readOnly}
           />
+          <FormSelect
+            label="Provider"
+            name="provider"
+            value={form.provider}
+            onChange={(e) => setForm((p) => ({ ...p, provider: e.target.value }))}
+            disabled={readOnly}
+          >
+            <option value="sensoneo">Sensoneo</option>
+            <option value="manual">Manual</option>
+          </FormSelect>
           <FormSelect
             label="Status"
             name="status"

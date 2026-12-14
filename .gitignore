@@ -19,6 +19,8 @@ dist-ssr
 .env
 .env.local
 .env.*.local
+functions/.env.*
+!functions/.env.example
 
 # Firebase
 .firebase/

@@ -33,6 +33,7 @@ const emptyForm = {
   contact: '',
   apartment: '',
   building: '',
+  binSensorId: '',
   status: 'active' as Resident['status'],
 }
 
@@ -97,6 +98,7 @@ export function ResidentsPage() {
       contact: row.contact,
       apartment: row.apartment,
       building: row.building,
+      binSensorId: row.binSensorId || '',
       status: row.status,
     })
     setModalOpen(true)
@@ -130,6 +132,7 @@ export function ResidentsPage() {
         contact: form.contact.trim(),
         apartment: form.apartment.trim(),
         building: form.building.trim(),
+        binSensorId: form.binSensorId.trim() || null,
         status: form.status,
         facilityId,
       }
@@ -152,6 +155,7 @@ export function ResidentsPage() {
       { key: 'contact', header: 'Contact' },
       { key: 'apartment', header: 'Apartment' },
       { key: 'building', header: 'Building' },
+      { key: 'binSensorId', header: 'Bin Sensor' },
       { key: 'status', header: 'Status' },
     ])
   }
@@ -165,6 +169,11 @@ export function ResidentsPage() {
     { key: 'contact', header: 'Contact', render: (row) => row.contact },
     { key: 'apartment', header: 'Apartments', render: (row) => row.apartment },
     { key: 'building', header: 'Building', render: (row) => row.building },
+    {
+      key: 'binSensorId',
+      header: 'Bin Sensor',
+      render: (row) => row.binSensorId || '—',
+    },
     {
       key: 'status',
       header: 'Status',
@@ -266,6 +275,16 @@ export function ResidentsPage() {
               disabled={readOnly}
             />
           </div>
+          <FormField
+            label="Bin Sensor ID"
+            name="binSensorId"
+            placeholder="Firestore sensor id or SEN-001"
+            value={form.binSensorId}
+            onChange={(e) =>
+              setForm((p) => ({ ...p, binSensorId: e.target.value }))
+            }
+            disabled={readOnly}
+          />
           <FormSelect
             label="Status"
             name="status"

@@ -86,9 +86,15 @@ export async function logout(): Promise<void> {
   await firebaseSignOut(auth)
 }
 
+const RESET_CONTINUE_URL =
+  'https://waste-management-edcfd.firebaseapp.com/auth/action'
+
 export async function resetPassword(email: string): Promise<ApiResponse<null>> {
   try {
-    await sendPasswordResetEmail(auth, email.trim())
+    await sendPasswordResetEmail(auth, email.trim(), {
+      url: RESET_CONTINUE_URL,
+      handleCodeInApp: false,
+    })
     return {
       success: true,
       data: null,

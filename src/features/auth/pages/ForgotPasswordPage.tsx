@@ -41,9 +41,9 @@ export function ForgotPasswordPage() {
           height={80}
         />
 
-        <h1 className={pageStyles.title}>Forget Password</h1>
+        <h1 className={pageStyles.title}>Forgot Password</h1>
         <p className={styles.subtitle}>
-          Enter your email and we&apos;ll send you a reset link.
+          Enter your email and Firebase will send a secure password reset link.
         </p>
 
         {submitted ? (

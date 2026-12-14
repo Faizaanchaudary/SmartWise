@@ -5,6 +5,7 @@ export type UserRole = 'super_admin' | 'facility_admin'
 export const ROUTES = {
   LOGIN: '/login',
   FORGOT_PASSWORD: '/forgot-password',
+  AUTH_ACTION: '/auth/action',
   HOME: '/',
   // Super Admin
   OVERVIEW: '/overview',

@@ -134,19 +134,33 @@ export async function createSensor(
   const batteryPercent =
     data.batteryPercent ??
     (Number.parseInt(String(data.battery).replace('%', ''), 10) || 0)
+  const fillPercent =
+    typeof data.fillPercent === 'number' ? data.fillPercent : null
   return createDoc('sensors', {
     ...data,
     batteryPercent,
+    fillPercent,
+    binFillPercent: fillPercent,
+    externalDeviceId: data.externalDeviceId?.trim() || data.sensorId,
+    provider: data.provider || 'manual',
     sensorIdLower: data.sensorId.toLowerCase(),
   })
 }
 
 export async function updateSensor(id: string, data: Partial<Sensor>) {
-  const payload: Partial<Sensor> = { ...data }
+  const payload: Partial<Sensor> & { binFillPercent?: number | null } = {
+    ...data,
+  }
   if (data.sensorId) payload.sensorIdLower = data.sensorId.toLowerCase()
   if (data.battery) {
     payload.batteryPercent =
       Number.parseInt(String(data.battery).replace('%', ''), 10) || 0
+  }
+  if (typeof data.fillPercent === 'number') {
+    payload.binFillPercent = data.fillPercent
+  }
+  if (data.externalDeviceId !== undefined) {
+    payload.externalDeviceId = data.externalDeviceId?.trim() || null
   }
   await updateDocById('sensors', id, payload)
 }

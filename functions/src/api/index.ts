@@ -7,7 +7,10 @@ import express, {
 import { getAuth } from 'firebase-admin/auth'
 import { getFirestore } from 'firebase-admin/firestore'
 import { onRequest } from 'firebase-functions/v2/https'
+import { authRouter } from './routes/auth'
+import { authSetupRouter } from './routes/auth-setup'
 import { healthRouter } from './routes/health'
+import { sensoneoRouter, syncSensoneoHandler } from './routes/sensoneo'
 import { usersRouter } from './routes/users'
 
 const app = express()
@@ -56,7 +59,13 @@ app.get('/', (_req, res) => {
 })
 
 app.use('/health', healthRouter)
+app.use('/auth', authRouter)
+app.use('/auth', authSetupRouter)
 app.use('/users', requireAuth, usersRouter)
+app.use('/sensoneo', sensoneoRouter)
+app.post('/sensoneo/sync', requireAuth, (req, res) => {
+  void syncSensoneoHandler(req, res)
+})
 
 app.use((_req, res) => {
   res.status(404).json({ success: false, message: 'Not found' })
@@ -78,6 +87,8 @@ export const api = onRequest(
   {
     cors: true,
     invoker: 'public',
+    timeoutSeconds: 60,
+    memory: '512MiB',
   },
   app,
 )

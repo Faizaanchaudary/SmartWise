@@ -84,7 +84,10 @@ export function UsersPage() {
       name: row.name || row.displayName || '',
       email: row.email,
       password: '',
-      role: row.role,
+      role:
+        row.role === 'super_admin' || row.role === 'facility_admin'
+          ? row.role
+          : 'facility_admin',
       status: row.status,
     })
     setModalOpen(true)
