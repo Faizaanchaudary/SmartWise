@@ -130,6 +130,18 @@ function toFirestoreValue(value) {
   return { stringValue: String(value) }
 }
 
+async function deleteDoc(idToken, collection, docId) {
+  const url = `https://firestore.googleapis.com/v1/projects/${PROJECT_ID}/databases/(default)/documents/${collection}/${docId}`
+  const res = await fetch(url, {
+    method: 'DELETE',
+    headers: { Authorization: `Bearer ${idToken}` },
+  })
+  if (!res.ok && res.status !== 404) {
+    const err = await res.text()
+    throw new Error(`Firestore delete ${collection}/${docId}: ${err}`)
+  }
+}
+
 async function upsertDoc(idToken, collection, docId, data) {
   const url = `https://firestore.googleapis.com/v1/projects/${PROJECT_ID}/databases/(default)/documents/${collection}/${docId}`
   const fields = {}
@@ -228,20 +240,29 @@ const seedData = {
       status: i % 2 === 0 ? 'active' : 'inactive',
     },
   })),
-  sensors: Array.from({ length: 12 }, (_, i) => ({
-    id: `sen_${i + 1}`,
-    data: {
-      sensorId: `SEN-${String(i + 1).padStart(3, '0')}`,
-      sensorIdLower: `sen-${String(i + 1).padStart(3, '0')}`,
-      location: `Pin-B${(i % 4) + 1}`,
-      battery: `${90 - i}%`,
-      batteryPercent: 90 - i,
-      status: i % 2 === 0 ? 'online' : 'offline',
-      enabled: true,
-      facilityId: FACILITY_ID,
-      facility: 'Maple Senior Living',
+  sensors: [
+    {
+      id: 'SS7000E9C1',
+      data: {
+        sensorId: 'SS7000E9C1',
+        sensorIdLower: 'ss7000e9c1',
+        externalDeviceId: 'SS7000E9C1',
+        containerId: 2803548,
+        containerCode: 'Bin2',
+        location: 'Bin2, Maple Senior Living',
+        battery: '100%',
+        batteryPercent: 100,
+        batteryVoltage: 3.62,
+        fillPercent: 46,
+        binFillPercent: 46,
+        status: 'online',
+        enabled: true,
+        provider: 'sensoneo',
+        facilityId: FACILITY_ID,
+        facility: 'Maple Senior Living',
+      },
     },
-  })),
+  ],
   residents: Array.from({ length: 12 }, (_, i) => ({
     id: `res_${i + 1}`,
     data: {
@@ -252,6 +273,7 @@ const seedData = {
       building: `A-${10 + i} 320`,
       status: i % 2 === 0 ? 'active' : 'inactive',
       facilityId: FACILITY_ID,
+      binSensorId: 'SS7000E9C1',
     },
   })),
   pickupRequests: Array.from({ length: 12 }, (_, i) => ({
@@ -470,6 +492,11 @@ async function main() {
     }
     console.log(`  ✓ ${collection} (${rows.length})`)
   }
+
+  for (let i = 1; i <= 12; i += 1) {
+    await deleteDoc(adminToken, 'sensors', `sen_${i}`)
+  }
+  console.log('  ✓ removed demo sensors sen_1–sen_12')
 
   console.log('4/4 Restoring production Firestore rules…')
   execSync(

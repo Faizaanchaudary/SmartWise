@@ -52,6 +52,27 @@ const firestoreBase = `https://firestore.googleapis.com/v1/projects/${PROJECT_ID
 function ts() {
   return { timestampValue: new Date().toISOString() }
 }
+
+function utcIso(value) {
+  if (!value) return null
+  const trimmed = String(value).trim()
+  if (!trimmed) return null
+  const hasZone = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(trimmed)
+  const iso = hasZone || !trimmed.includes('T') ? trimmed : `${trimmed}Z`
+  const date = new Date(iso)
+  return Number.isNaN(date.getTime()) ? null : date.toISOString()
+}
+
+function batteryPercentFromVoltage(voltage) {
+  if (voltage == null || !Number.isFinite(voltage)) return null
+  if (voltage > 5 && voltage <= 100) {
+    return Math.max(0, Math.min(100, Math.round(voltage)))
+  }
+  if (voltage <= 5) {
+    return Math.max(0, Math.min(100, Math.round(((voltage - 3.0) / 0.6) * 100)))
+  }
+  return null
+}
 function str(value) {
   return { stringValue: String(value ?? '') }
 }
@@ -225,9 +246,17 @@ async function main() {
   for (const row of latest) {
     const meta = bySensor.get(row.sensorId) || {}
     const fill = Number(row.percentCalculated) || 0
-    const location =
-      meta.address ||
-      (row.containerCode ? `Container ${row.containerCode}` : 'Sensoneo bin')
+    const live = row.sensorId === 'SS7000E9C1' || Number(row.containerId) === 2803548
+    const location = live
+      ? 'Bin2, Maple Senior Living'
+      : meta.address ||
+        (row.containerCode ? `Container ${row.containerCode}` : 'Sensoneo bin')
+    const voltage =
+      row.batteryStatus != null && Number.isFinite(Number(row.batteryStatus))
+        ? Number(row.batteryStatus)
+        : null
+    const batteryPercent = batteryPercentFromVoltage(voltage)
+    const measured = utcIso(row.measuredAt)
     const fields = {
       sensorId: str(row.sensorId),
       sensorIdLower: str(String(row.sensorId).toLowerCase()),
@@ -238,23 +267,25 @@ async function main() {
       address: meta.address ? str(meta.address) : nil(),
       latitude: meta.latitude != null ? num(meta.latitude) : nil(),
       longitude: meta.longitude != null ? num(meta.longitude) : nil(),
-      battery: str(`${row.batteryStatus ?? ''}V`),
-      batteryPercent: num(0),
-      batteryVoltage:
-        row.batteryStatus != null ? num(row.batteryStatus) : nil(),
       fillPercent: num(fill),
       binFillPercent: num(fill),
       temperatureC: row.temperature != null ? num(row.temperature) : nil(),
-      predictionFullAt: row.prediction ? str(row.prediction) : nil(),
-      status: bool(row.upturned) ? str('offline') : str('online'),
+      predictionFullAt: row.prediction ? str(utcIso(row.prediction) || row.prediction) : nil(),
+      status: str(row.upturned === true || row.upturned === 'true' ? 'offline' : 'online'),
       enabled: bool(true),
       provider: str('sensoneo'),
       facilityId: str(FACILITY_ID),
       facility: str(FACILITY_NAME),
-      lastMeasuredAt: row.measuredAt ? str(row.measuredAt) : nil(),
+      lastMeasuredAt: measured ? { timestampValue: measured } : nil(),
+      lastMeasuredAtUtc: measured ? str(measured) : nil(),
       lastSyncedAt: ts(),
       updatedAt: ts(),
     }
+    if (batteryPercent != null) {
+      fields.battery = str(`${batteryPercent}%`)
+      fields.batteryPercent = num(batteryPercent)
+    }
+    if (voltage != null) fields.batteryVoltage = num(voltage)
 
     const action = await patchSensor(token, row.sensorId, fields)
     console.log(
@@ -262,20 +293,27 @@ async function main() {
     )
   }
 
-  // Point Maple demo residents still on sen_1 to the live Sensoneo sensor.
-  if (latest[0]?.sensorId) {
-    const liveId = latest[0].sensorId
-    const residents = await listResidents(token)
-    let linked = 0
-    for (const doc of residents) {
-      const bin = doc.fields?.binSensorId?.stringValue
-      const facility = doc.fields?.facilityId?.stringValue
-      if (facility !== FACILITY_ID) continue
-      if (bin && bin !== 'sen_1' && bin !== liveId) continue
-      await patchResidentBin(token, doc.name, liveId)
-      linked += 1
-    }
-    console.log(`Linked ${linked} residents → binSensorId=${liveId}`)
+  const liveId = 'SS7000E9C1'
+  const residents = await listResidents(token)
+  let linked = 0
+  for (const doc of residents) {
+    const bin = doc.fields?.binSensorId?.stringValue || ''
+    const facility = doc.fields?.facilityId?.stringValue
+    if (facility !== FACILITY_ID) continue
+    const demo = !bin || bin === liveId || /^sen[_-]?\d{1,2}$/i.test(bin)
+    if (!demo || bin === liveId) continue
+    await patchResidentBin(token, doc.name, liveId)
+    linked += 1
+  }
+  console.log(`Linked ${linked} residents → binSensorId=${liveId}`)
+
+  for (let i = 1; i <= 12; i += 1) {
+    const id = `sen_${i}`
+    const res = await fetch(`${firestoreBase}/sensors/${id}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${token}` },
+    })
+    if (res.ok) console.log(`Deleted test sensor ${id}`)
   }
 
   console.log('Done.')

@@ -2,7 +2,7 @@ import { logger } from 'firebase-functions'
 import { onSchedule } from 'firebase-functions/v2/scheduler'
 import { fetchSensoneoReadings } from '../sensoneo/client'
 import { getSensoneoConfig } from '../sensoneo/config'
-import { applySensoneoReadings } from '../sensoneo/sync'
+import { applySensoneoReadings, reconcileLiveSensor } from '../sensoneo/sync'
 
 /**
  * Periodic pull from Sensoneo Azure APIM.
@@ -17,6 +17,13 @@ export const syncSensoneoSensors = onSchedule(
   },
   async () => {
     const config = getSensoneoConfig()
+    try {
+      await reconcileLiveSensor()
+    } catch (error) {
+      logger.error('Live sensor reconcile failed', {
+        error: error instanceof Error ? error.message : String(error),
+      })
+    }
     if (!config.enabled || !config.pollEnabled) {
       logger.info('Sensoneo poll skipped (disabled)')
       return

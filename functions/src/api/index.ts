@@ -10,7 +10,11 @@ import { onRequest } from 'firebase-functions/v2/https'
 import { authRouter } from './routes/auth'
 import { authSetupRouter } from './routes/auth-setup'
 import { healthRouter } from './routes/health'
-import { sensoneoRouter, syncSensoneoHandler } from './routes/sensoneo'
+import {
+  reconcileSensoneoHandler,
+  sensoneoRouter,
+  syncSensoneoHandler,
+} from './routes/sensoneo'
 import { usersRouter } from './routes/users'
 
 const app = express()
@@ -65,6 +69,9 @@ app.use('/users', requireAuth, usersRouter)
 app.use('/sensoneo', sensoneoRouter)
 app.post('/sensoneo/sync', requireAuth, (req, res) => {
   void syncSensoneoHandler(req, res)
+})
+app.post('/sensoneo/reconcile', requireAuth, (req, res) => {
+  void reconcileSensoneoHandler(req, res)
 })
 
 app.use((_req, res) => {

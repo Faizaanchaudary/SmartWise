@@ -2,7 +2,7 @@ import { Router, type Request, type Response } from 'express'
 import { logger } from 'firebase-functions'
 import { fetchSensoneoReadings, normalizeReadings } from '../../sensoneo/client'
 import { getSensoneoConfig } from '../../sensoneo/config'
-import { applySensoneoReadings } from '../../sensoneo/sync'
+import { applySensoneoReadings, reconcileLiveSensor } from '../../sensoneo/sync'
 
 type SensoneoRequest = Request & {
   uid?: string
@@ -111,10 +111,30 @@ export async function syncSensoneoHandler(
       count: readings.length,
       ...result,
     })
-    res.json({ success: true, pulled: readings.length, ...result })
+    const reconcile = await reconcileLiveSensor()
+    res.json({ success: true, pulled: readings.length, ...result, reconcile })
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error)
     logger.error('Sensoneo manual sync failed', { error: message })
     res.status(502).json({ success: false, message })
+  }
+}
+
+export async function reconcileSensoneoHandler(
+  req: SensoneoRequest,
+  res: Response,
+): Promise<void> {
+  const role = (req.role || '').toLowerCase()
+  if (role !== 'super_admin' && role !== 'facility_admin') {
+    res.status(403).json({ success: false, message: 'Admin role required' })
+    return
+  }
+  try {
+    const reconcile = await reconcileLiveSensor()
+    res.json({ success: true, ...reconcile })
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error)
+    logger.error('Sensoneo reconcile failed', { error: message })
+    res.status(500).json({ success: false, message })
   }
 }

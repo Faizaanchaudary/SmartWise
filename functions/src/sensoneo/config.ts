@@ -57,6 +57,11 @@ export function getSensoneoConfig() {
     pollEnabled: envBool('SENSONEO_POLL_ENABLED', true),
     autoCreateSensors: envBool('SENSONEO_AUTO_CREATE_SENSORS', false),
     defaultFacilityId: env('SENSONEO_DEFAULT_FACILITY_ID', 'inst_maple'),
+    liveSensorId: env('SENSONEO_LIVE_SENSOR_ID', 'SS7000E9C1'),
+    liveSensorLocation: env(
+      'SENSONEO_LIVE_SENSOR_LOCATION',
+      'Bin2, Maple Senior Living',
+    ),
     almostFullPercent: Number(env('SENSONEO_ALMOST_FULL_PERCENT', '90')) || 90,
     fullPercent: Number(env('SENSONEO_FULL_PERCENT', '100')) || 100,
   }

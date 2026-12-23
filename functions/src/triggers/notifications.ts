@@ -46,6 +46,8 @@ async function collectTokens(input: {
 
   if (input.userId) {
     addFromSnap(await db.doc(`users/${input.userId}`).get())
+    // Targeted alerts (arrival, chat, calls) must not fan out to the whole role.
+    return [...tokens]
   }
 
   const audience = (input.audience || '').toLowerCase()

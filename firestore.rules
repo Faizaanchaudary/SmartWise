@@ -145,7 +145,7 @@ service cloud.firestore {
         || (isResident()
           && resource.data.residentId == residentId()
           && request.resource.data.diff(resource.data).affectedKeys()
-            .hasOnly(['status', 'updatedAt', 'feedbackRating', 'feedbackComment', 'cancelledAt'])
+            .hasOnly(['status', 'updatedAt', 'feedbackRating', 'feedbackComment', 'cancelledAt', 'accessGranted', 'gateCode', 'accessNote'])
           && request.resource.data.status in ['cancelled', 'completed', 'pending', 'assigned', 'in_progress'])
         || (isDriver()
           && sameFacility(resource.data)
@@ -203,8 +203,50 @@ service cloud.firestore {
           && request.resource.data.userId is string
           && request.resource.data.keys().hasAll(['title', 'message', 'type', 'createdAt']));
       allow update: if isSignedIn()
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['readBy']);
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['readBy', 'hiddenBy']);
       allow delete: if isSuperAdmin();
+    }
+
+    function pickupParty(pickupId) {
+      let pickup = get(/databases/$(database)/documents/pickupRequests/$(pickupId)).data;
+      return isAdmin()
+        || (isResident()
+          && (pickup.createdByUid == request.auth.uid
+            || pickup.residentId == residentId()))
+        || (isDriver() && pickup.driverId == driverId());
+    }
+
+    function callParty(callId) {
+      let call = get(/databases/$(database)/documents/pickupCalls/$(callId)).data;
+      return call.fromUid == request.auth.uid || call.toUid == request.auth.uid || isAdmin();
+    }
+
+    match /pickupChats/{pickupId} {
+      allow read, write: if isSignedIn() && pickupParty(pickupId);
+      match /messages/{messageId} {
+        allow read: if isSignedIn() && pickupParty(pickupId);
+        allow create: if isSignedIn()
+          && pickupParty(pickupId)
+          && request.resource.data.senderUid == request.auth.uid
+          && request.resource.data.text is string;
+      }
+    }
+
+    match /pickupCalls/{callId} {
+      allow read: if isSignedIn()
+        && (resource.data.fromUid == request.auth.uid
+          || resource.data.toUid == request.auth.uid
+          || isAdmin());
+      allow create: if isSignedIn()
+        && request.resource.data.fromUid == request.auth.uid
+        && request.resource.data.pickupId is string
+        && pickupParty(request.resource.data.pickupId);
+      allow update: if isSignedIn()
+        && (resource.data.fromUid == request.auth.uid
+          || resource.data.toUid == request.auth.uid);
+      match /ice/{iceId} {
+        allow read, create: if isSignedIn() && callParty(callId);
+      }
     }
 
     match /authOtps/{emailId} {

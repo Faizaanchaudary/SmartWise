@@ -13,6 +13,7 @@ export type SensoneoReading = {
   batteryVoltage?: number
   online?: boolean
   temperatureC?: number
+  /** Measurement time as UTC ISO-8601. */
   measuredAt?: string
   predictionFullAt?: string
   raw?: unknown

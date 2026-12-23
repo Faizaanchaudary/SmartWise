@@ -59,8 +59,10 @@ export type Sensor = {
   location: string
   battery: string
   batteryPercent: number
+  batteryVoltage?: number | null
   /** Live fill level 0–100 from Sensoneo (or manual). */
   fillPercent?: number | null
+  binFillPercent?: number | null
   /** Sensoneo / hardware device id used for API matching. */
   externalDeviceId?: string | null
   provider?: 'sensoneo' | 'manual' | string | null
@@ -69,7 +71,8 @@ export type Sensor = {
   facilityId: string | null
   facility?: string
   lastSyncedAt?: string | null
-  lastMeasuredAt?: string | null
+  lastMeasuredAt?: string | { seconds?: number; toDate?: () => Date } | null
+  lastMeasuredAtUtc?: string | null
   createdAt?: string
   updatedAt?: string
 }

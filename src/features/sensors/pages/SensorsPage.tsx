@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { collection, limit, onSnapshot, query as fsQuery } from 'firebase/firestore'
 import {
   Button,
   ConfirmDialog,
@@ -9,22 +10,23 @@ import {
   Modal,
   PageHeader,
   PageToolbar,
-  PaginationBar,
   RowActions,
   StatusBadge,
 } from '@/components/ui'
 import formStyles from '@/components/ui/FormModal.module.css'
-import { usePaginatedCollection } from '@/hooks/usePaginatedCollection'
+import { db } from '@/lib/firebase'
 import {
   createSensor,
   deleteSensor,
   listInstitutions,
-  listSensors,
   updateSensor,
 } from '@/services/firestore/collections'
 import { createNotification } from '@/services/firestore/notifications.service'
+import { apiRequest } from '@/services/api.client'
 import type { Institution, Sensor } from '@/types/domain'
+import { formatLocalDateTime } from '@/utils/datetime'
 import { exportToCsv } from '@/utils/exportCsv'
+import { formatBattery, isDemoSensor } from '@/utils/sensorBattery'
 import styles from '@/styles/ManagementPage.module.css'
 
 type ModalMode = 'create' | 'edit' | 'view'
@@ -55,25 +57,49 @@ export function SensorsPage() {
   const [deleteId, setDeleteId] = useState<string | null>(null)
   const [deleting, setDeleting] = useState(false)
   const [facilities, setFacilities] = useState<Institution[]>([])
+  const [allItems, setAllItems] = useState<Sensor[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const [syncing, setSyncing] = useState(false)
 
-  const fetcher = useCallback(
-    (args: { search: string; cursor: string | null }) =>
-      listSensors({ search: args.search, cursor: args.cursor, withTotal: true }),
-    [],
-  )
+  useEffect(() => {
+    const sensorsQuery = fsQuery(collection(db, 'sensors'), limit(200))
+    const unsub = onSnapshot(
+      sensorsQuery,
+      (snap) => {
+        const rows = snap.docs
+          .map((docSnap) => ({ id: docSnap.id, ...docSnap.data() }) as Sensor)
+          .filter((row) => !isDemoSensor(row.id, row.sensorId))
+        rows.sort((a, b) => a.sensorId.localeCompare(b.sensorId))
+        setAllItems(rows)
+        setLoading(false)
+        setError(null)
+      },
+      (err) => {
+        setError(err.message)
+        setLoading(false)
+      },
+    )
+    return unsub
+  }, [])
 
-  const {
-    items,
-    loading,
-    loadingMore,
-    error,
-    hasMore,
-    total,
-    loadMore,
-    refresh,
-    patchItem,
-    removeItem,
-  } = usePaginatedCollection<Sensor>(fetcher, { search: query })
+  const items = useMemo(() => {
+    const needle = query.trim().toLowerCase()
+    if (!needle) return allItems
+    return allItems.filter((row) => {
+      const haystack = [
+        row.sensorId,
+        row.externalDeviceId,
+        row.location,
+        row.facility,
+        row.facilityId,
+      ]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase()
+      return haystack.includes(needle)
+    })
+  }, [allItems, query])
 
   useEffect(() => {
     void listInstitutions({ pageSize: 100 })
@@ -110,7 +136,6 @@ export function SensorsPage() {
   async function toggleStatus(row: Sensor) {
     const status = row.status === 'online' ? 'offline' : 'online'
     await updateSensor(row.id, { status })
-    patchItem(row.id, { status })
 
     if (status === 'offline') {
       void createNotification({
@@ -128,7 +153,6 @@ export function SensorsPage() {
     setDeleting(true)
     try {
       await deleteSensor(deleteId)
-      removeItem(deleteId)
       setDeleteId(null)
     } finally {
       setDeleting(false)
@@ -164,14 +188,8 @@ export function SensorsPage() {
       }
       if (mode === 'edit' && editingId) {
         await updateSensor(editingId, payload)
-        patchItem(editingId, {
-          ...payload,
-          sensorIdLower: payload.sensorId.toLowerCase(),
-          batteryPercent: Number.parseInt(payload.battery, 10) || 100,
-        })
       } else {
         await createSensor(payload)
-        void refresh()
       }
       setModalOpen(false)
     } finally {
@@ -202,9 +220,24 @@ export function SensorsPage() {
     {
       key: 'fillPercent',
       header: 'Fill',
-      render: (row) => formatFill(row.fillPercent),
+      render: (row) => formatFill(row.fillPercent ?? row.binFillPercent),
     },
-    { key: 'battery', header: 'Battery', render: (row) => row.battery },
+    {
+      key: 'battery',
+      header: 'Battery',
+      render: (row) =>
+        formatBattery({
+          battery: row.battery,
+          batteryPercent: row.batteryPercent,
+          batteryVoltage: row.batteryVoltage,
+        }),
+    },
+    {
+      key: 'lastMeasuredAt',
+      header: 'Measured',
+      render: (row) =>
+        formatLocalDateTime(row.lastMeasuredAtUtc || row.lastMeasuredAt),
+    },
     {
       key: 'facilityId',
       header: 'Facility',
@@ -243,7 +276,7 @@ export function SensorsPage() {
     <div className={styles.page}>
       <PageHeader
         title="Sensors"
-        subtitle="Link Sensoneo devices and monitor live bin fill levels."
+        subtitle="Live Sensoneo fill levels, battery, and measurement times."
       />
       <PageToolbar
         searchPlaceholder="Search Sensors"
@@ -254,18 +287,38 @@ export function SensorsPage() {
         showExport
         onExportClick={handleExport}
       />
-      {!loading ? (
+      <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
+        <Button
+          variant="outline"
+          size="sm"
+          loading={syncing}
+          onClick={() => {
+            void (async () => {
+              setSyncing(true)
+              try {
+                const result = await apiRequest('/sensoneo/sync', {
+                  method: 'POST',
+                })
+                if (!result.success) {
+                  setError(result.message || 'Could not sync Sensoneo data')
+                }
+              } catch (err) {
+                setError(err instanceof Error ? err.message : 'Sync failed')
+              } finally {
+                setSyncing(false)
+              }
+            })()
+          }}
+        >
+          Sync from WMS
+        </Button>
+      </div>
+      {loading ? (
+        <p className={styles.error}>Loading live sensors…</p>
+      ) : (
         <DataTable columns={columns} rows={items} rowKey={(row) => row.id} />
-      ) : null}
-      <PaginationBar
-        loading={loading}
-        loadingMore={loadingMore}
-        hasMore={hasMore}
-        total={total}
-        loadedCount={items.length}
-        onLoadMore={loadMore}
-        error={error}
-      />
+      )}
+      {error ? <p className={styles.error}>{error}</p> : null}
 
       <Modal
         open={modalOpen}

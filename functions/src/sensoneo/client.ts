@@ -1,5 +1,6 @@
 import { logger } from 'firebase-functions'
 import { getSensoneoConfig, type SensoneoConfig } from './config'
+import { batteryPercentFrom, toUtcIso } from './normalize'
 import type { SensoneoReading } from './types'
 
 function asRecord(value: unknown): Record<string, unknown> | null {
@@ -35,7 +36,8 @@ function pickNumber(
 }
 
 function normalizeFill(raw: number): number {
-  const value = raw > 0 && raw <= 1 ? raw * 100 : raw
+  // Treat only fractional 0–1 values as ratios. A reading of 1 is 1%, not 100%.
+  const value = raw > 0 && raw < 1 ? raw * 100 : raw
   return Math.max(0, Math.min(100, Math.round(value)))
 }
 
@@ -93,16 +95,11 @@ export function normalizeReading(input: unknown): SensoneoReading | null {
     'battery_percent',
     'batteryLevel',
   ])
-  // Sensoneo batteryStatus is voltage; only treat as % when clearly 0–100.
-  let batteryPercent: number | undefined
-  if (batteryPercentRaw != null && batteryPercentRaw <= 100) {
-    batteryPercent = Math.max(0, Math.min(100, Math.round(batteryPercentRaw)))
-  } else if (batteryVoltage != null && batteryVoltage <= 100 && batteryVoltage >= 0) {
-    // Some payloads may already send percent in batteryStatus.
-    if (batteryVoltage > 5) {
-      batteryPercent = Math.round(batteryVoltage)
-    }
-  }
+  // Sensoneo batteryStatus is voltage (typically 3.0–3.6V), not a percent.
+  const batteryPercent = batteryPercentFrom({
+    batteryPercent: batteryPercentRaw,
+    batteryVoltage,
+  })
 
   const temperatureC = pickNumber(source, [
     'temperature',
@@ -145,8 +142,8 @@ export function normalizeReading(input: unknown): SensoneoReading | null {
     batteryVoltage,
     online,
     temperatureC,
-    measuredAt,
-    predictionFullAt,
+    measuredAt: toUtcIso(measuredAt),
+    predictionFullAt: toUtcIso(predictionFullAt) ?? predictionFullAt,
     raw: input,
   }
 }

@@ -133,7 +133,9 @@ export async function createSensor(
 ) {
   const batteryPercent =
     data.batteryPercent ??
-    (Number.parseInt(String(data.battery).replace('%', ''), 10) || 0)
+    (String(data.battery).includes('%')
+      ? Number.parseInt(String(data.battery).replace('%', ''), 10) || 0
+      : 0)
   const fillPercent =
     typeof data.fillPercent === 'number' ? data.fillPercent : null
   return createDoc('sensors', {
@@ -152,7 +154,7 @@ export async function updateSensor(id: string, data: Partial<Sensor>) {
     ...data,
   }
   if (data.sensorId) payload.sensorIdLower = data.sensorId.toLowerCase()
-  if (data.battery) {
+  if (data.battery && String(data.battery).includes('%')) {
     payload.batteryPercent =
       Number.parseInt(String(data.battery).replace('%', ''), 10) || 0
   }
